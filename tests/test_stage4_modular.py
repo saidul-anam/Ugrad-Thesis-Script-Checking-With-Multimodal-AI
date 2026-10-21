@@ -524,3 +524,13 @@ def test_evaluation_report_segmented_writing():
 
 
 
+
+
+def test_metadata_language_ignores_paper_id():
+    # Digitized imports store the paper ID under "paper"; it must not be taken as the language
+    from src.pipeline.orchestrator import _metadata_language
+    assert _metadata_language({"paper": "SE_08_Q1", "language": "english"}) == "english"
+    assert _metadata_language({"paper": "english"}) == "english"
+    assert _metadata_language({"paper": "Bangla"}) == "bangla"
+    assert _metadata_language({"paper": "SE_08_Q1"}) is None
+    assert _metadata_language({}) is None
