@@ -124,3 +124,40 @@ def test_choice_digit_parsing():
     ) == 1
     assert parse_choice_digit("Candidate 2 matches the ink.", alt_slot="2") == 1
     assert parse_choice_digit("Candidate 1 matches the ink.", alt_slot="2") == 0
+
+
+class _RecordingEngine:
+    """Answers each crop with its width and records how many crops each call carried."""
+
+    def __init__(self):
+        self.calls = []
+
+    def generate_multimodal(self, image, prompt, system_prompt=None, **kwargs):
+        self.calls.append(1)
+        return f"line {image.width}\nsecond line is dropped"
+
+    def generate_multimodal_batch(self, images, prompt, system_prompt=None, **kwargs):
+        self.calls.append(len(images))
+        return [f"line {im.width}\nsecond line is dropped" for im in images]
+
+
+def test_batched_line_reads_equal_one_by_one():
+    from PIL import Image
+    from src.pipeline.line_reconciler import LineReconciler
+    crops = [Image.new("RGB", (100 + i, 40), "white") for i in range(7)]
+    single, batched = _RecordingEngine(), _RecordingEngine()
+    one = LineReconciler(single)._read_lines(crops)
+    many = LineReconciler(batched, read_batch_size=3)._read_lines(crops)
+    assert one == many == [f"line {100 + i}" for i in range(7)]
+    assert single.calls == [1] * 7 and batched.calls == [3, 3, 1]
+
+
+def test_engine_default_batch_runs_one_call_per_image():
+    from PIL import Image
+    from src.engine.mock_engine import MockGemmaEngine
+    eng = MockGemmaEngine()
+    crops = [Image.new("RGB", (120, 40), "white"), Image.new("RGB", (300, 60), "white")]
+    before = eng.usage_totals["calls"]
+    out = eng.generate_multimodal_batch(crops, "Read the line.")
+    assert out == [eng.generate_multimodal(c, "Read the line.") for c in crops]
+    assert eng.usage_totals["calls"] - before == 4

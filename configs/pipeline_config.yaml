@@ -39,6 +39,9 @@ pipeline:
   # Stage 2b: re-read each text line as a crop; where page and crop readings disagree on whether words
   # are crossed out, ask the VLM (both option orders) and adopt the crop reading only if both agree.
   line_reconciliation: true
+  # Stage 2b line crops read per model call (1 = one call per line). Larger batches are faster but need a
+  # CER check first: padded batches can change greedy outputs slightly (scripts/bench_pages.py --line-read-batch)
+  line_read_batch_size: 1
   # Ablation only: text-pattern rewriters (Stage 2.5 strike grounding, stutter->strike regexes,
   # lexicon pen-lift stitching). They raised CER on the dev set; see docs/EXTRACTION_FIXES_2026-10-06.md
   legacy_text_rules: false

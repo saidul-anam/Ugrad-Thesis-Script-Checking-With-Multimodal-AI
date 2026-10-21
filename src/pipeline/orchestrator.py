@@ -315,7 +315,8 @@ class ScriptCheckingPipeline:
         self.stage0b = Stage0bTeacherMarkExtractor(self.engine)
         self.stage1 = Stage1Transcriber(self.engine)
         self.stage2 = Stage2Verifier(self.engine, legacy_filters=getattr(self.config.pipeline, "legacy_text_rules", False))
-        self.line_reconciler = LineReconciler(self.engine)
+        self.line_reconciler = LineReconciler(self.engine,
+                                              read_batch_size=getattr(self.config.pipeline, "line_read_batch_size", 1))
         self.stage3 = Stage3ErrorAnalyzer(self.engine)
         self.stage4 = Stage4Evaluator(self.engine,
                                       calibration_gates=getattr(self.config.pipeline, "stage4_calibration_gates", False))

@@ -251,12 +251,13 @@ class LineReconciler:
     """
 
     def __init__(self, engine, crop_pad_px: int = 14, crop_min_height_px: int = 96, max_read_tokens: int = 200,
-                 scope: str = "strikes"):
+                 scope: str = "strikes", read_batch_size: int = 1):
         self.engine = engine
         self.scope = scope
         self.crop_pad_px = crop_pad_px
         self.crop_min_height_px = crop_min_height_px
         self.max_read_tokens = max_read_tokens
+        self.read_batch_size = max(1, int(read_batch_size or 1))
 
     def _generate(self, image: Image.Image, prompt: str, system_prompt: str, max_new_tokens: int) -> str:
         return self.engine.generate_multimodal(
@@ -264,9 +265,28 @@ class LineReconciler:
             temperature=0.0, top_p=0.1, max_new_tokens=max_new_tokens, thinking_mode=False,
         ) or ""
 
-    def _read_line(self, crop: Image.Image) -> str:
-        text = self._generate(crop, LINE_READ_PROMPT, LINE_READ_SYSTEM_PROMPT, self.max_read_tokens).strip()
+    @staticmethod
+    def _first_line(text: str) -> str:
+        text = (text or "").strip()
         return normalize_markup(text.splitlines()[0]) if text else ""
+
+    def _read_line(self, crop: Image.Image) -> str:
+        return self._first_line(self._generate(crop, LINE_READ_PROMPT, LINE_READ_SYSTEM_PROMPT, self.max_read_tokens))
+
+    def _read_lines(self, crops: List[Image.Image]) -> List[str]:
+        """One independent read per crop. With read_batch_size > 1 the reads go to the engine in batches of
+        that size; the prompt and decoding settings are the same as one by one."""
+        if self.read_batch_size <= 1:
+            return [self._read_line(c) for c in crops]
+        reads: List[str] = []
+        for i in range(0, len(crops), self.read_batch_size):
+            texts = self.engine.generate_multimodal_batch(
+                images=crops[i:i + self.read_batch_size], prompt=LINE_READ_PROMPT,
+                system_prompt=LINE_READ_SYSTEM_PROMPT, temperature=0.0, top_p=0.1,
+                max_new_tokens=self.max_read_tokens, thinking_mode=False,
+            )
+            reads += [self._first_line(t) for t in texts]
+        return reads
 
     def _parse_choice_digit(self, text: str, alt_slot: str) -> int:
         return parse_choice_digit(text, alt_slot)
@@ -301,7 +321,7 @@ class LineReconciler:
         )
         boxes = loc.projection_lines(page_no)
         crops = [loc.crop(page_no, b) for b in boxes]
-        reads = [self._read_line(c) for c in crops]
+        reads = self._read_lines(crops)
         calls = len(reads)
 
         img_shape = (image.height, image.width) if image else None
