@@ -20,6 +20,7 @@ Usage:
   python scripts/bench_pages.py --tag no_vocab --no-prompt-vocab      # ablation: no question words in the prompts
   python scripts/bench_pages.py --tag s2_full --stage2-full           # ablation: old, longer Stage 2 replies
   python scripts/bench_pages.py --tag batch8 --line-read-batch 8      # Stage 2b: 8 line reads per model call
+  python scripts/bench_pages.py --tag vllm --api-url http://localhost:8020/v1 --line-read-batch 16   # vLLM server
 """
 
 import os
@@ -73,6 +74,8 @@ def main() -> None:
                     help="ablation: leave the question-paper word list out of the Stage 1/2 prompts")
     ap.add_argument("--line-read-batch", type=int, default=None,
                     help="Stage 2b line crops read per model call (overrides pipeline.line_read_batch_size)")
+    ap.add_argument("--api-url", default=None,
+                    help="use an OpenAI-compatible server (e.g. vLLM, scripts/serve_vllm.sh) instead of loading the model")
     args = ap.parse_args()
 
     pages = gt_pages(Path(args.gt_dir))
@@ -89,7 +92,7 @@ def main() -> None:
         cfg.pipeline.stage2_compact_output = False
     if args.line_read_batch:
         cfg.pipeline.line_read_batch_size = args.line_read_batch
-    engine = create_engine(cfg, force_mock=args.mock)
+    engine = create_engine(cfg, force_mock=args.mock, api_url=args.api_url)
     pipe = ScriptCheckingPipeline(engine=engine, config=cfg)
     pipe.stage3.run = lambda *a, **k: Stage3ErrorResult()       # page transcripts do not depend on Stage 3
     question = load_question_for_script(next(iter(pages)), lang="english") if pages else None
