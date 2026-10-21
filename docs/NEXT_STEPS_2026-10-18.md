@@ -5,6 +5,24 @@ The review was stopped on 2026-10-18 at 16:30, at the user's request, to continu
 - **The full findings,** every change and the reproduction commands are in `docs/PIPELINE_REVIEW_2026-10.md`.
 - **This file says** where the work stands, what is left, and how to restart it.
 
+## Update 2026-10-22
+
+- **01:17: the runner was restarted** by the user in tmux session `scans` (pid 3318816, code `54ae9e2`). Progress is in `outputs/benchmarks/pages/queue.log`.
+- **The decisions below were answered** (details in the review doc's review list):
+  1. the SE_08 Q9 key is right, so Q9 uses positional scoring;
+  2. SE_07 Q10 is worth 5 (nothing changes);
+  3. the SE_07 Q9 map stays, as no copy of the paper exists;
+  4. SE_06_Q1_0004 is left out of every evaluation;
+  5. SE_08_Q1_0007 is compared with the teacher only;
+  6. the three proposals are approved.
+- **These changes are on the branch `review-followups`** (`547ee60` … ), not on `gemma`. The runner uses the checked-out code, so the branch is merged only after `run_remaining.sh` ends. Review list: `git log --oneline gemma..review-followups`.
+- **After `run_remaining.sh` ends:**
+  ```bash
+  git checkout gemma && git merge --ff-only review-followups
+  tmux new -d -s followups outputs/review_2026_10/run_followups.sh    # in your own terminal
+  ```
+  `run_followups.sh` re-grades SE_08 on both texts with the new key (this replaces task 4 below), checks batched Stage 2b reads on the 56 dev pages, then starts a vLLM server and benchmarks it (about 6 h in total). It refuses to start before the merge or while `run_remaining.sh` runs.
+
 ## Where things stand
 
 **The code work for all five tasks is done.** The tasks were:
@@ -155,7 +173,7 @@ GPU times assume the GPU is free.
    - write the short reply to the teammate;
    - commit without Claude trailers.
 
-## Decisions needed (user / teammate)
+## Decisions needed (user / teammate) — answered 2026-10-22, see the update at the top
 
 The full list is in the review doc, "Review list for the teammate / a teacher".
 
