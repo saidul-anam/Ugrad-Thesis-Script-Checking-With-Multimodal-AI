@@ -91,11 +91,22 @@ def load_split(path: Optional[str], which: str) -> Optional[set]:
         return {r["script_id"].upper() for r in csv.DictReader(f) if r.get("split") == which}
 
 
-def load_rows(eval_dir: Path, gt_all: Dict[str, Dict[str, float]], keep: Optional[set] = None) -> List[Dict[str, Any]]:
+def load_excluded(path: Optional[str]) -> set:
+    """Script ids marked 'excluded' in the split file (e.g. a scan of a different paper); left out of every split."""
+    if not path or not os.path.exists(path):
+        return set()
+    with open(path, "r", encoding="utf-8") as f:
+        return {r["script_id"].upper() for r in csv.DictReader(f) if r.get("split") == "excluded"}
+
+
+def load_rows(eval_dir: Path, gt_all: Dict[str, Dict[str, float]], keep: Optional[set] = None,
+              excluded: Optional[set] = None) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
     for s4_path in sorted(eval_dir.rglob("stage4_evaluation.json")):
         script_id = s4_path.parent.name
         if keep is not None and script_id.upper() not in keep:
+            continue
+        if excluded and script_id.upper() in excluded:
             continue
         try:
             data = json.load(open(s4_path, "r", encoding="utf-8"))
@@ -309,8 +320,9 @@ def main() -> None:
         print(f"No teacher marks found ({args.gt or 'teacher_marks/*.csv'})")
         sys.exit(1)
     keep = load_split(args.split_file, args.split)
+    excluded = load_excluded(args.split_file)
     eval_dir = Path(args.eval_dir or f"outputs/evaluated/{args.lang}")
-    rows = load_rows(eval_dir, gt_all, keep)
+    rows = load_rows(eval_dir, gt_all, keep, excluded)
     if not rows:
         print(f"No stage4_evaluation.json under {eval_dir}. Run scripts/evaluate_scripts.py first.")
         sys.exit(1)
@@ -320,7 +332,7 @@ def main() -> None:
     md += render_md(f"Run A: {eval_dir}", summary)
     out = {"run_a": {"dir": str(eval_dir), "summary": summary, "rows": rows}}
     if args.compare:
-        rows_b = load_rows(Path(args.compare), gt_all, keep)
+        rows_b = load_rows(Path(args.compare), gt_all, keep, excluded)
         if rows_b:
             summary_b = summarize(rows_b)
             md += render_md(f"Run B: {args.compare}", summary_b)
