@@ -129,6 +129,10 @@ mode_a:
     mark_per_item: 1.0
     note: "Absolute-position scoring: 1 mark for every sentence letter in its exact correct slot."
     correct_sequence: ["e", "b", "d", "h", "a", "c", "g", "f"]
+    # The sequence was confirmed on 2026-10-22. Teacher marks cannot choose the convention here: the teacher
+    # gave 8 to 20 of 21 dev scripts whatever the order (most wrote e b d h a f c g). The key's own note
+    # (positional) is used, as on SE_06/07/10. See docs/PIPELINE_REVIEW_2026-10.md
+    scoring: positional
     sentences:
       a: "One day, while walking through the fields, he came across a purse of gold."
       b: "He had a few acres of land."
