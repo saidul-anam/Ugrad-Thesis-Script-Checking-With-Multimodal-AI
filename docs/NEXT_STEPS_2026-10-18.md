@@ -18,7 +18,7 @@ The review was stopped on 2026-10-18 at 16:30, at the user's request, to continu
 - **These changes are on the branch `review-followups`** (`547ee60` … ), not on `gemma`. The runner uses the checked-out code, so the branch is merged only after `run_remaining.sh` ends. Review list: `git log --oneline gemma..review-followups`.
 - **After `run_remaining.sh` ends:**
   ```bash
-  git checkout gemma && git merge --ff-only review-followups
+  git checkout gemma && git merge review-followups    # a plain merge: gemma has the 2026-10-22 restructure commit
   tmux new -d -s followups outputs/review_2026_10/run_followups.sh    # in your own terminal
   ```
   `run_followups.sh` re-grades SE_08 on both texts with the new key (this replaces task 4 below), checks batched Stage 2b reads on the 56 dev pages, then starts a vLLM server and benchmarks it (about 6 h in total). It refuses to start before the merge or while `run_remaining.sh` runs.
