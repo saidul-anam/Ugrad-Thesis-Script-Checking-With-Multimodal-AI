@@ -58,6 +58,21 @@ def test_an_answer_continued_on_the_next_page_is_not_a_repeat():
     assert all(a.attempts == [] for a in answers)
 
 
+def test_a_copy_already_tagged_struck_is_not_a_second_copy():
+    def q3(first_copy):
+        answers = segment_script_into_questions(_extraction([
+            first_copy,
+            "Ans to the Q No. 4\n(a) ugly (b) brave (c) clean",
+            "Ans to the Q No. 3\n(a) jaw (b) outstanding (c) cheered",
+        ]), PAPER)
+        return next(a for a in answers if a.q_no == "3")
+
+    whole = q3("Ans to the Q No. 3\n[struck: (a) show (b) great]\n[struck: (c) cheered]")
+    assert whole.attempts == [] and "jaw" in whole.answer_text     # graded as one answer, as before
+    partly = q3("Ans to the Q No. 3\n(a) show [struck: (b) great]")
+    assert len(partly.attempts) == 2                                # words are left, so it is still a copy
+
+
 def _qe(text, mark, status="scored"):
     return QuestionEvaluationItem(q_no="3", max_marks=5.0, awarded_marks=mark, scoring_status=status, student_writing=text)
 

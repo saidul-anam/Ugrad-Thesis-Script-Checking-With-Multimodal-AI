@@ -14,6 +14,7 @@ from src.core.schemas import (
     AlignedAnswerItem
 )
 from src.utils.text_metrics import levenshtein
+from src.pipeline.token_guard import clean_rubric_answer
 
 
 HEADER_NORMALIZATION_RULES = [
@@ -1620,7 +1621,7 @@ def _segment_pages(
 
     question_errors, unattributed = _attribute_errors(errors, parts, ordered_keys)
 
-    repeats = _repeated_attempts(parts)
+    repeats = _repeated_attempts(parts, valid_q_order)
     if repeats:
         print(f"[AnswerSegmenter] Answered in two or more places, each with its own header: "
               f"{', '.join('Q' + q for q in repeats)} (copies kept apart for a team check)")
@@ -1661,13 +1662,20 @@ def _segment_pages(
     return aligned_items
 
 
-def _repeated_attempts(parts: List["_Part"]) -> Dict[str, List[Tuple[str, List[int]]]]:
+def _has_unstruck_answer(text: str, order: List[str]) -> bool:
+    """True when words are left besides the question header lines once struck text is removed as for grading."""
+    return any(re.search(r"\w", line) and not _explicit_header_of_line(line, order)
+               for line in clean_rubric_answer(text).splitlines())
+
+
+def _repeated_attempts(parts: List["_Part"], order: Optional[List[str]] = None) -> Dict[str, List[Tuple[str, List[int]]]]:
     """Questions the student answered in two or more places, each place opened by its own header.
 
     The parts are read in order and grouped into runs of consecutive parts filed under the same question. A question
     with two or more runs that each start with a header part has been written twice, for example a crossed-out first
     copy and a rewrite, or a misread question number. A run of the question without a header joins the copy before it
-    (the first copy when it comes first). Returns {question: [(text, pages) of each copy]}.
+    (the first copy when it comes first). A copy with no answer words once struck text is removed does not count:
+    it is empty (a header alone) or was already caught as crossed out. Returns {question: [(text, pages) of each copy]}.
     """
     runs: List[Tuple[str, List["_Part"]]] = []
     for p in parts:
@@ -1684,8 +1692,10 @@ def _repeated_attempts(parts: List["_Part"]) -> Dict[str, List[Tuple[str, List[i
             copies[q][-1].extend(run)
         else:
             unheaded_first.setdefault(q, []).extend(run)
-    return {q: [("\n\n".join(p.text for p in c).strip(), sorted({p.page for p in c})) for c in cs]
-            for q, cs in copies.items() if len(cs) >= 2}
+    texts = {q: [("\n\n".join(p.text for p in c).strip(), sorted({p.page for p in c})) for c in cs]
+             for q, cs in copies.items()}
+    texts = {q: [c for c in cs if _has_unstruck_answer(c[0], order or [])] for q, cs in texts.items()}
+    return {q: cs for q, cs in texts.items() if len(cs) >= 2}
 
 
 def segment_script_into_questions(
