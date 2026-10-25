@@ -12,6 +12,8 @@ data/ground_truth/transcripts/teacher_marks/*.csv (or a legacy --gt file) and re
   - Baseline: predict the per-question median of the OTHER scripts (leave-one-script-out)
   - Bootstrap 95% CI of the MAE (resampling scripts)
   - Counts of missing / unscored questions and of hard caps applied
+  - Questions answered twice: those still waiting for the team check are left out of every metric; with
+    --team-check <csv> (from scripts/team_check.py) they take the copy the team chose
   - Per paper: script-total MAE / bias / Pearson r, and per-mode MAE / bias
   - Missing or unscored questions to which the teacher gave marks (likely segmentation misses)
   - Mode C feedback that states a band number or a total different from the computed one
@@ -99,8 +101,26 @@ def load_excluded(path: Optional[str]) -> set:
         return {r["script_id"].upper() for r in csv.DictReader(f) if r.get("split") == "excluded"}
 
 
+def load_team_check(path: Optional[str]) -> Dict[Tuple[str, str], int]:
+    """Team decisions for questions answered twice: {(script_id, q_no): chosen copy, 1-based}.
+
+    The CSV is the one `scripts/team_check.py` writes, with the `chosen_copy` column filled in by the team.
+    """
+    if not path:
+        return {}
+    out: Dict[Tuple[str, str], int] = {}
+    with open(path, "r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            choice = (r.get("chosen_copy") or "").strip()
+            if choice.isdigit():
+                out[(r["script_id"].strip().upper(), canonicalize_question_key(r["q_no"]))] = int(choice)
+    return out
+
+
 def load_rows(eval_dir: Path, gt_all: Dict[str, Dict[str, float]], keep: Optional[set] = None,
-              excluded: Optional[set] = None) -> List[Dict[str, Any]]:
+              excluded: Optional[set] = None, team_check: Optional[Dict[Tuple[str, str], int]] = None) -> List[Dict[str, Any]]:
+    """One row per question. A question answered twice (status team_check) takes the copy the team chose; while
+    undecided it keeps status team_check and gt None, so it is left out of every metric and only counted."""
     rows: List[Dict[str, Any]] = []
     for s4_path in sorted(eval_dir.rglob("stage4_evaluation.json")):
         script_id = s4_path.parent.name
@@ -117,11 +137,19 @@ def load_rows(eval_dir: Path, gt_all: Dict[str, Dict[str, float]], keep: Optiona
         for qe in data.get("question_evaluations", []):
             q = canonicalize_question_key(str(qe.get("q_no", "")))
             mode = qe.get("task_mode") or "generic"
+            status, awarded, gt_q = qe.get("scoring_status", "scored"), float(qe.get("awarded_marks", 0.0)), gt.get(q)
+            attempt_marks = [float(m) for m in qe.get("attempt_marks") or []]
+            if status == "team_check":
+                choice = (team_check or {}).get((script_id.upper(), q))
+                if choice and 1 <= choice <= len(attempt_marks):
+                    status, awarded = "scored", attempt_marks[choice - 1]
+                else:
+                    gt_q = None
             rows.append({
                 "script_id": script_id, "paper": paper_of(script_id), "q_no": q, "mode": mode,
                 "task_type": qe.get("task_type") or "",
-                "status": qe.get("scoring_status", "scored"), "awarded": float(qe.get("awarded_marks", 0.0)),
-                "max": float(qe.get("max_marks", 0.0)), "gt": gt.get(q), "cap": bool(qe.get("cap_applied", False)),
+                "status": status, "awarded": awarded, "attempt_marks": attempt_marks,
+                "max": float(qe.get("max_marks", 0.0)), "gt": gt_q, "cap": bool(qe.get("cap_applied", False)),
                 "eval_mode": data.get("eval_mode", "modular"),
                 "feedback_contradiction": feedback_contradiction(qe) if mode == "C_BAND" else None,
             })
@@ -235,6 +263,8 @@ def summarize(rows: List[Dict[str, Any]], seed: int = 0) -> Dict[str, Any]:
         "n_scored_with_gt": len(scored),
         "n_missing": sum(1 for r in rows if r["status"] in ("missing", "missing_no_segment", "blank_answer")),
         "n_unscored": sum(1 for r in rows if r["status"] == "unscored"),
+        "n_answered_twice": sum(1 for r in rows if len(r["attempt_marks"]) >= 2),
+        "n_team_check_open": sum(1 for r in rows if r["status"] == "team_check"),
         "n_caps_applied": sum(1 for r in rows if r["cap"]),
         "mae_scored": mae(pairs_scored), "mae_including_missing": mae(pairs_all),
         "mae_ci95_bootstrap_scripts": ci,
@@ -263,6 +293,7 @@ def render_md(title: str, s: Dict[str, Any]) -> List[str]:
     md = [f"## {title}", "",
           f"- Scripts: {s['n_scripts']} | question rows: {s['n_questions']} | with GT: {s['n_with_gt']} | scored with GT: {s['n_scored_with_gt']}",
           f"- Missing segments: {s['n_missing']} | unscored: {s['n_unscored']} | hard caps applied: {s['n_caps_applied']}",
+          f"- Answered twice: {s['n_answered_twice']} | still waiting for the team check (left out of every metric): {s['n_team_check_open']}",
           "", "| Metric | Value |", "| --- | --- |",
           f"| MAE (scored) | {_fmt(s['mae_scored'])} |",
           f"| MAE incl. missing/unscored as 0 | {_fmt(s['mae_including_missing'])} |",
@@ -310,6 +341,8 @@ def main() -> None:
     ap.add_argument("--split-file", default="configs/splits/eval_split.csv")
     ap.add_argument("--out-dir", default="outputs/benchmarks")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--team-check", default=None,
+                    help="CSV from scripts/team_check.py with chosen_copy filled in: questions answered twice take the chosen copy's mark")
     args = ap.parse_args()
 
     if args.gt:
@@ -322,7 +355,8 @@ def main() -> None:
     keep = load_split(args.split_file, args.split)
     excluded = load_excluded(args.split_file)
     eval_dir = Path(args.eval_dir or f"outputs/evaluated/{args.lang}")
-    rows = load_rows(eval_dir, gt_all, keep, excluded)
+    team_check = load_team_check(args.team_check)
+    rows = load_rows(eval_dir, gt_all, keep, excluded, team_check)
     if not rows:
         print(f"No stage4_evaluation.json under {eval_dir}. Run scripts/evaluate_scripts.py first.")
         sys.exit(1)
@@ -332,7 +366,7 @@ def main() -> None:
     md += render_md(f"Run A: {eval_dir}", summary)
     out = {"run_a": {"dir": str(eval_dir), "summary": summary, "rows": rows}}
     if args.compare:
-        rows_b = load_rows(Path(args.compare), gt_all, keep, excluded)
+        rows_b = load_rows(Path(args.compare), gt_all, keep, excluded, team_check)
         if rows_b:
             summary_b = summarize(rows_b)
             md += render_md(f"Run B: {args.compare}", summary_b)

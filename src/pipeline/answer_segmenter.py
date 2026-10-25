@@ -1620,6 +1620,11 @@ def _segment_pages(
 
     question_errors, unattributed = _attribute_errors(errors, parts, ordered_keys)
 
+    repeats = _repeated_attempts(parts)
+    if repeats:
+        print(f"[AnswerSegmenter] Answered in two or more places, each with its own header: "
+              f"{', '.join('Q' + q for q in repeats)} (copies kept apart for a team check)")
+
     aligned_items: List[AlignedAnswerItem] = []
     for q in ordered_keys:
         q_parts = [p for p in parts if p.q == q]
@@ -1638,7 +1643,9 @@ def _segment_pages(
             page_numbers=sorted({p.page for p in q_parts}),
             errors=dedup_errors,
             word_count=len(combined_ans.split()),
-            character_count=len(combined_ans)
+            character_count=len(combined_ans),
+            attempts=[text for text, _ in repeats.get(q, [])],
+            attempt_pages=[pages for _, pages in repeats.get(q, [])],
         ))
 
     if diagnostics is not None:
@@ -1648,9 +1655,37 @@ def _segment_pages(
                        "head": p.text[:60]} for p in parts],
             "events": log,
             "missing_questions": [q for q in valid_q_order if q not in all_keys],
+            "repeated_questions": {q: [pages for _, pages in copies] for q, copies in repeats.items()},
             "unattributed_errors": unattributed,
         })
     return aligned_items
+
+
+def _repeated_attempts(parts: List["_Part"]) -> Dict[str, List[Tuple[str, List[int]]]]:
+    """Questions the student answered in two or more places, each place opened by its own header.
+
+    The parts are read in order and grouped into runs of consecutive parts filed under the same question. A question
+    with two or more runs that each start with a header part has been written twice, for example a crossed-out first
+    copy and a rewrite, or a misread question number. A run of the question without a header joins the copy before it
+    (the first copy when it comes first). Returns {question: [(text, pages) of each copy]}.
+    """
+    runs: List[Tuple[str, List["_Part"]]] = []
+    for p in parts:
+        if runs and runs[-1][0] == p.q:
+            runs[-1][1].append(p)
+        else:
+            runs.append((p.q, [p]))
+    copies: Dict[str, List[List["_Part"]]] = {}
+    unheaded_first: Dict[str, List["_Part"]] = {}
+    for q, run in runs:
+        if run[0].source in EXPLICIT_SOURCES:
+            copies.setdefault(q, []).append(list(unheaded_first.pop(q, [])) + run)
+        elif q in copies:
+            copies[q][-1].extend(run)
+        else:
+            unheaded_first.setdefault(q, []).extend(run)
+    return {q: [("\n\n".join(p.text for p in c).strip(), sorted({p.page for p in c})) for c in cs]
+            for q, cs in copies.items() if len(cs) >= 2}
 
 
 def segment_script_into_questions(
