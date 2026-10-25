@@ -14,6 +14,8 @@ from src.core.schemas import (
     AlignedAnswerItem
 )
 from src.utils.text_metrics import levenshtein
+from src.pipeline.header_model import get_model as get_header_model, question_numbers, unwrap_header_markup
+from src.pipeline.content_model import get_model as get_content_model, situation as header_situation, tokens as content_tokens
 from src.pipeline.token_guard import clean_rubric_answer
 
 
@@ -169,14 +171,28 @@ def _normalize_header_line(line: str) -> str:
     return s
 
 
+def _reads_as_header(line: str) -> bool:
+    return bool(_extract_explicit_english_header(to_arabic_digits(line)))
+
+
 def normalize_header_text(text: str) -> str:
-    """Normalize OCR anomalies in question headings (header-candidate lines only; other lines are untouched)."""
+    """
+    Normalize OCR anomalies in question headings (header-candidate lines only; other lines are untouched).
+    A line whose transcription markup hides a header ('Answering to the [unclear: Quostion] No 2', '④no.Q.4') is
+    read without the markup; any other line keeps its markup.
+    """
     if not text:
         return text
-    return "\n".join(
-        _normalize_header_line(line) if is_header_candidate_line(line) else line
-        for line in text.split("\n")
-    )
+    out = []
+    for line in text.split("\n"):
+        norm = _normalize_header_line(line) if is_header_candidate_line(line) else line
+        plain = unwrap_header_markup(line)
+        if plain != line and is_header_candidate_line(plain) and not _reads_as_header(norm):
+            plain_norm = _normalize_header_line(plain)
+            if _reads_as_header(plain_norm):
+                norm = plain_norm
+        out.append(norm)
+    return "\n".join(out)
 
 
 _KEYWORD_STOPWORDS = {
@@ -1129,6 +1145,25 @@ class QuestionContext:
             for term in self.entities.get(q, set()):
                 df[term] = df.get(term, 0) + 1
         self.term_weight = {t: 1.0 / n for t, n in df.items()}
+        # the learned content model (content_model.py), when it was trained on this paper
+        self.paper = question_obj.question_id if question_obj is not None else None
+        model = get_content_model()
+        self.content = model if model is not None and self.paper and model.knows(self.paper) else None
+        # questions whose written header stands over content that fits it (set per script by _assign_sections)
+        self.claimed: Set[str] = set()
+
+    def content_posterior(self, text: str) -> Dict[str, float]:
+        """P(q | text) from the learned content model; empty without one."""
+        if self.content is None:
+            return {}
+        return self.content.posterior(self.paper, _content_tokens(text, self.order), self.order)
+
+    def content_keeps(self, text: str, here: Optional[str]) -> bool:
+        """The learned content model, when there is one, finds `here` (where the text is filed now) the single most
+        probable question for this text, so the text is not moved away from it."""
+        if self.content is None or here not in self.order:
+            return False
+        return _is_unique_best(self.content_posterior(text), here)
 
     def scores(self, text: str) -> Dict[str, float]:
         """Evidence for every question on the paper (weighted paper terms + answer-key items + layout)."""
@@ -1153,34 +1188,56 @@ def _base_q(q: Optional[str]) -> str:
     return re.sub(r"\(.*?\)", "", str(q or "")).strip()
 
 
+def _content_tokens(text: str, order: List[str]) -> List[str]:
+    """Content tokens of a section. A header line counts from after its number, so the header is not read as content
+    but an answer written on the header line ('(3) (e) Ans: ...') is."""
+    kept = []
+    for line in (text or "").split("\n"):
+        named = _base_q(_explicit_header_of_line(line, order))
+        if named:
+            spans = [span for q, span in question_numbers(to_arabic_digits(line), order) if q == named]
+            line = line[spans[0][1]:] if spans else ""
+        kept.append(line)
+    return content_tokens("\n".join(kept))
+
+
 def resolve_header_collision(
     section_text: str,
     header_q: str,
     current_parent: Optional[str],
     completed_qs: Optional[Set[str]],
-    ctx: QuestionContext
+    ctx: QuestionContext,
+    current_words: int = 0
 ) -> Optional[str]:
     """
-    An explicit header that names a question already answered, or jumps back in paper order, is checked
-    against the content below it. If a question not yet answered fits that content clearly better
-    (more evidence, and at least MIN_REMAP_EVIDENCE), the header is taken as a slip and that question
-    is returned. Legitimate out-of-order answers keep their header: their content fits it.
+    An explicit header that names a question already answered, jumps back in paper order, or repeats the
+    question being answered after `current_words` words of its answer (at least MIN_CONTENT_WORDS) is checked
+    against the content below it. If a question not yet answered fits that content clearly better (more
+    evidence, and at least MIN_REMAP_EVIDENCE), the header is taken as a slip and that question is returned.
+    A header naming a question already answered can also be an item numbered like it inside the answer being
+    written ('1 (a+v) ...' inside question 8): the question being answered is then a candidate too. A header
+    that repeats the question being answered over the next answer ('no. 12' over a dialogue) gives way to that
+    answer's question. Legitimate out-of-order answers keep their header: their content fits it.
     """
     order = ctx.order
     if not order or header_q not in order:
         return None
+    if ctx.content is not None:
+        return _content_overrules_header(section_text, header_q, current_parent, completed_qs, ctx)
     completed = set(completed_qs or set()) - {current_parent}
     backward = bool(
         current_parent in order
         and order.index(header_q) < order.index(current_parent)
         and _base_q(current_parent) != _base_q(header_q)
     )
-    if header_q not in completed and not backward:
+    repeat = (current_parent is not None and _base_q(current_parent) == _base_q(header_q)
+              and current_words >= MIN_CONTENT_WORDS)
+    if header_q not in completed and not backward and not repeat:
         return None
     if len(section_text.split()) < MIN_CONTENT_WORDS:
         return None
     scores = ctx.scores(section_text)
-    exclude = {header_q, current_parent} | completed
+    exclude = {header_q} | completed | ({current_parent} if header_q not in completed else set())
     candidates = [q for q in order if q not in exclude and _base_q(q) != _base_q(header_q)]
     if not candidates:
         return None
@@ -1188,6 +1245,33 @@ def resolve_header_collision(
     if scores.get(alt, 0) >= MIN_REMAP_EVIDENCE and _is_unique_best(scores, alt):
         return alt
     return None
+
+
+def _content_overrules_header(
+    section_text: str,
+    header_q: str,
+    current_parent: Optional[str],
+    completed_qs: Optional[Set[str]],
+    ctx: QuestionContext
+) -> Optional[str]:
+    """
+    With the learned content model: the question with the highest probability given the header (how often a header
+    in its situation names the wrong question) and the content below it. Candidates are the header's question, the
+    questions not yet answered that no other header of the script claims (ctx.claimed: one question, one header) and,
+    when the header names a question already answered, the question being answered (an item numbered like an earlier
+    question). Returns the winner when it is not the header's question.
+    """
+    if len(section_text.split()) < MIN_CONTENT_WORDS:
+        return None
+    order = ctx.order
+    current = _base_q(current_parent) or None
+    answered = {_base_q(q) for q in (completed_qs or set())}
+    where = header_situation(header_q, current, answered, order)
+    post = ctx.content.header_posterior(ctx.paper, _content_tokens(section_text, order), order, header_q, where)
+    candidates = [q for q in order if q == header_q or (q not in answered and q not in ctx.claimed)
+                  or (where == "answered" and q == current)]
+    best = max(candidates, key=lambda q: post[q])
+    return best if best != header_q else None
 
 
 def _is_unique_best(scores: Dict[str, float], q: str) -> bool:
@@ -1202,7 +1286,8 @@ def classify_header(
     valid_q_order: Optional[List[str]] = None,
     entity_index: Optional[Dict[str, Set[str]]] = None,
     completed_qs: Optional[Set[str]] = None,
-    context: Optional[QuestionContext] = None
+    context: Optional[QuestionContext] = None,
+    current_words: int = 0
 ) -> Tuple[Optional[str], str]:
     """
     Decide which question a section's leading lines name, and how:
@@ -1221,7 +1306,7 @@ def classify_header(
     )
     if q and source in ("explicit", "bengali", "subpart") and valid_q_order and question_obj is not None:
         ctx = context or QuestionContext(question_obj, valid_q_order, entity_index)
-        alt = resolve_header_collision(section_text, q, current_parent, completed_qs, ctx)
+        alt = resolve_header_collision(section_text, q, current_parent, completed_qs, ctx, current_words)
         if alt:
             return alt, "remap"
     return q, source
@@ -1258,6 +1343,40 @@ class _Part:
         self.text, self.page, self.q, self.source = text, page, q, source
 
 
+def _read_learned_headers(
+    page_text: str, order: List[str], previous: Optional[str], has_header: Set[str], learned: bool = False
+) -> Tuple[str, Optional[str], bool]:
+    """
+    Headers the grammar misses, read by the learned header reader (header_model.py): such a line gets the canonical
+    header 'Ans to the Q No. N' in place of its header words, after any answer text before it on the same line.
+    Only questions without a header the grammar reads anywhere in the script (`has_header`) get one: a second header
+    for a question is more likely an item numbered like it ('(v) 6' in the answer before question 6). A header that
+    names the question already open, by a header the grammar reads or by the segmenter, adds nothing and is left as
+    written (items numbered '2ⓐ', '2ⓑ'); after a header this reader added it is kept (an item '5) Quiet = start'
+    read as the header of question 5 just before the student's own misspelled header of question 5).
+    `previous` is the question being answered when the page starts and `learned` whether a header this reader added
+    opened it; the page's text and the same two for the end of the page, as far as its headers tell, are returned.
+    """
+    model = get_header_model()
+    if model is None or not order:
+        return page_text, previous, learned
+    out: List[str] = []
+    prev_line: Optional[str] = None
+    for line in page_text.split("\n"):
+        named = _base_q(_explicit_header_of_line(line, order))
+        reading = None if named else model.read(line, order, previous, prev_line)
+        prev_line = line
+        if named in order:
+            previous, learned = named, False
+        if reading and (reading[0] != previous or learned) and reading[0] not in has_header:
+            q, start, (_, num_end), _ = reading
+            before, after = line[:start].rstrip(), line[num_end:].strip()
+            line = (before + "\n" if before else "") + f"Ans to the Q No. {q}" + ("\n" + after if after else "")
+            previous, learned = q, True
+        out.append(line)
+    return "\n".join(out), previous, learned
+
+
 def _split_page_sections(page_text: str) -> List[str]:
     normalized = normalize_header_text(page_text)
     sections = []
@@ -1277,12 +1396,34 @@ def _explicit_header_of_line(line: str, order: List[str]) -> Optional[str]:
     return _extract_explicit_english_header(to_arabic_digits(normalize_header_text(line)), valid_q_order=order or None)
 
 
+def _claimed_questions(page_items: List[Tuple[int, str]], ctx: QuestionContext) -> Set[str]:
+    """Questions with a written header (the grammar's) over at least MIN_CONTENT_WORDS words whose content, on its own,
+    the learned content model finds most probable (alone) for that question."""
+    claimed: Set[str] = set()
+    if ctx.content is None:
+        return claimed
+    for _, page_text in page_items:
+        for sec in _split_page_sections(page_text):
+            named = _base_q(_extract_explicit_english_header(to_arabic_digits(sec), valid_q_order=ctx.order or None))
+            if named in ctx.order and len(sec.split()) >= MIN_CONTENT_WORDS:
+                if _is_unique_best(ctx.content_posterior(sec), named):
+                    claimed.add(named)
+    return claimed
+
+
 def _assign_sections(page_items: List[Tuple[int, str]], ctx: QuestionContext, log: List[Dict[str, Any]]) -> List[_Part]:
     """Reading-order pass: file every section under a question."""
+    ctx.claimed = _claimed_questions(page_items, ctx)
     parts: List[_Part] = []
     current: Optional[str] = None
     default_q = ctx.order[0] if ctx.order else "1"
+    has_header = {_base_q(_explicit_header_of_line(line, ctx.order)) for _, text in page_items for line in text.split("\n")}
+    learned_q: Optional[str] = None  # the question a header added by the learned reader opened last
     for page_no, page_text in page_items:
+        open_q = _base_q(current) or None
+        page_text, last_q, learned = _read_learned_headers(page_text, ctx.order, open_q, has_header,
+                                                           open_q is not None and open_q == learned_q)
+        learned_q = last_q if learned else None
         for s_idx, sec in enumerate(_split_page_sections(page_text)):
             completed = {p.q for p in parts}
             q, source = classify_header(
@@ -1292,7 +1433,8 @@ def _assign_sections(page_items: List[Tuple[int, str]], ctx: QuestionContext, lo
                 valid_q_order=ctx.order or None,
                 entity_index=ctx.entities,
                 completed_qs=completed,
-                context=ctx
+                context=ctx,
+                current_words=sum(len(p.text.split()) for p in parts if p.q == current)
             )
             sec_clean = sec.strip()
             first_line = sec_clean.split("\n", 1)[0]
@@ -1315,7 +1457,8 @@ def _assign_sections(page_items: List[Tuple[int, str]], ctx: QuestionContext, lo
                       and (s_idx == 0 or _STRUCTURAL_OPENING_RE.match(first_line)
                            or _UNNUMBERED_HEADER_RE.match(first_line))):
                     sc = ctx.scores(sec_clean)
-                    if sc.get(q, 0) >= MIN_REMAP_EVIDENCE and _is_unique_best(sc, q):
+                    if (sc.get(q, 0) >= MIN_REMAP_EVIDENCE and _is_unique_best(sc, q)
+                            and not ctx.content_keeps(sec_clean, _base_q(current))):
                         target, how = q, source
                         log.append({"event": "content_switch", "page": page_no, "from": current, "to": q,
                                     "evidence": {q: sc.get(q, 0), current: sc.get(current, 0)}})
@@ -1330,7 +1473,8 @@ def _assign_sections(page_items: List[Tuple[int, str]], ctx: QuestionContext, lo
                 sc = ctx.scores(sec_clean)
                 open_qs = [x for x in ctx.order if x not in completed]
                 best = max(open_qs, key=lambda x: sc.get(x, 0)) if open_qs else None
-                if best and sc.get(best, 0) >= MIN_REMAP_EVIDENCE and _is_unique_best(sc, best):
+                if (best and sc.get(best, 0) >= MIN_REMAP_EVIDENCE and _is_unique_best(sc, best)
+                        and not ctx.content_keeps(sec_clean, _base_q(current))):
                     target, how = best, "unnumbered_header"
                     log.append({"event": "unnumbered_header", "page": page_no, "from": current, "to": best,
                                 "line": first_line[:80], "evidence": {best: sc.get(best, 0), current: sc.get(current, 0)}})
@@ -1444,6 +1588,8 @@ def _fill_gaps_by_content(parts: List[_Part], ctx: QuestionContext, log: List[Di
                 sc = ctx.scores(chunk)
                 a_m, a_p = sc.get(mis_q, 0), sc.get(part.q, 0)
                 if a_m < MIN_REMAP_EVIDENCE or not _is_unique_best(sc, mis_q):
+                    continue
+                if ctx.content_keeps(chunk, _base_q(part.q)):
                     continue
                 remaining = sum(len(p.text.split()) for j, p in enumerate(parts) if p.q == part.q and j != i)
                 remaining += len("\n".join(lines[:st]).split())
