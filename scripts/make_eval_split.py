@@ -30,6 +30,12 @@ if str(REPO_ROOT) not in sys.path:
 
 from src.utils.ground_truth import load_all_teacher_marks
 
+# Scripts left out of every evaluation, with the reason. They keep their place in the shuffle, so the other
+# assignments do not move.
+EXCLUDED = {
+    "SE_06_Q1_0004": "the scan is an English 2nd Paper script and no 1st Paper scan exists (decided 2026-10-22)",
+}
+
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -58,7 +64,8 @@ def main() -> None:
         n_test = max(1, round(len(sids) * args.test_frac)) if len(sids) >= 4 else 0
         test = set(shuffled[:n_test])
         for sid in sids:
-            rows.append({"script_id": sid, "paper": paper, "split": "test" if sid in test else "dev"})
+            split = "excluded" if sid in EXCLUDED else ("test" if sid in test else "dev")
+            rows.append({"script_id": sid, "paper": paper, "split": split})
         print(f"{paper}: {len(sids) - n_test} dev / {n_test} test")
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)

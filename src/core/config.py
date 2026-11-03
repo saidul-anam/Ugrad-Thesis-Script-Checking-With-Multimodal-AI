@@ -67,6 +67,11 @@ class PipelineStageConfig(BaseModel):
         description="Stage 2b: re-read every text line as a crop and resolve disagreements with the page "
                     "transcript by order-debiased forced choice on the crop (src/pipeline/line_reconciler.py)"
     )
+    line_read_batch_size: int = Field(
+        1,
+        description="Stage 2b: line crops read per model call (one padded generate call, or concurrent requests on "
+                    "an API server). 1 = one call per line, as in every benchmark before 2026-10-22"
+    )
     legacy_text_rules: bool = Field(
         False,
         description="Ablation only: re-enable the text-pattern rules (Stage 2.5 strike grounding, stutter->strike "

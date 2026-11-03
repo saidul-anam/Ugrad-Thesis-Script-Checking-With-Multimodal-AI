@@ -128,7 +128,12 @@ mode_a:
     task_type: Rearrangement
     mark_per_item: 1.0
     note: "Absolute-position scoring: 1 mark for every sentence letter in its exact correct slot."
-    correct_sequence: ["e", "b", "d", "h", "a", "c", "g", "f"]
+    correct_sequence: ["e", "b", "d", "h", "a", "f", "c", "g"]
+    # Changed on 2026-10-25 from e b d h a c g f (approved by the user). The teacher scored by position against
+    # e b d h a f c g: 20 of 25 dev scripts wrote that order and all got 8, and the teacher's mark equals this
+    # positional count on 22 of 25 dev scripts (0 of 25 with the old sequence). See
+    # docs/OPUS_CLOUD_RESULTS_2026-10-25.md section 4 (on branch gemma).
+    scoring: positional
     sentences:
       a: "One day, while walking through the fields, he came across a purse of gold."
       b: "He had a few acres of land."

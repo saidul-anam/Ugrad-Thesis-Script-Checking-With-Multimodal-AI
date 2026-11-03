@@ -93,7 +93,15 @@ STATUS_BADGES = {
     "blank_answer": "Blank answer",
     "missing_no_segment": "⚠️ No answer found",
     "missing": "⚠️ Missing",  # evaluations written before the two cases were separated
+    "team_check": "👥 Answered twice: team check",
 }
+
+
+def _awarded_text(qe: Any) -> str:
+    """'3.0', or '1.0 or 3.0' for a question answered twice whose copies got different marks."""
+    if getattr(qe, "scoring_status", "") == "team_check" and getattr(qe, "attempt_marks", None):
+        return " or ".join(f"{m:.1f}" for m in qe.attempt_marks)
+    return f"{qe.awarded_marks:.1f}"
 
 
 def save_segmentation_diagnostics(diagnostics: Dict[str, Any], answers: List[Any], script_dir: str) -> str:
@@ -641,19 +649,23 @@ def export_report_markdown(report: CompleteEvaluationReport, output_path: str) -
             q_c = canonicalize_question_key(qe.q_no)
             gt_val = gt_dict.get(q_c) or gt_dict.get(qe.q_no)
         gt_str = f"{gt_val:.1f}" if gt_val is not None else "N/A"
-        delta_str = f"{(qe.awarded_marks - gt_val):+.1f}" if gt_val is not None else "N/A"
         mode_str = getattr(qe, "task_mode", None) or "-"
         status = getattr(qe, "scoring_status", "scored")
         status_badge = STATUS_BADGES.get(status, status.capitalize())
+        delta_str = f"{(qe.awarded_marks - gt_val):+.1f}" if gt_val is not None and status != "team_check" else "N/A"
 
         md_lines.append(
-            f"| **Q{qe.q_no}** | {qe.q_name} | `{mode_str}` | {qe.max_marks:.1f} | **{qe.awarded_marks:.1f}** | {pct:.1f}% | {gt_str} | {delta_str} | `{status_badge}` |"
+            f"| **Q{qe.q_no}** | {qe.q_name} | `{mode_str}` | {qe.max_marks:.1f} | **{_awarded_text(qe)}** | {pct:.1f}% | {gt_str} | {delta_str} | `{status_badge}` |"
         )
 
     tot_gt_str = f"{teacher_total_gt:.1f}" if teacher_total_gt is not None else "N/A"
     tot_delta_str = f"{(tot_awd - teacher_total_gt):+.1f}" if teacher_total_gt is not None else "N/A"
+    tot_max_awd = getattr(s4, "final_score_max", None)
+    tot_awd_str = f"{tot_awd:.1f}–{tot_max_awd:.1f}" if tot_max_awd is not None else f"{tot_awd:.1f}"
+    if tot_max_awd is not None and teacher_total_gt is not None:
+        tot_delta_str = f"{(tot_awd - teacher_total_gt):+.1f} to {(tot_max_awd - teacher_total_gt):+.1f}"
     md_lines.extend([
-        f"| **TOTAL** | **All {len(q_evals)} Questions** | — | **{tot_max:.1f}** | **{tot_awd:.1f}** | **{tot_pct:.1f}%** | **{tot_gt_str}** | **{tot_delta_str}** | **{grade}** |",
+        f"| **TOTAL** | **All {len(q_evals)} Questions** | — | **{tot_max:.1f}** | **{tot_awd_str}** | **{tot_pct:.1f}%** | **{tot_gt_str}** | **{tot_delta_str}** | **{grade}** |",
         "",
         "---",
         "",
@@ -683,7 +695,9 @@ def export_report_markdown(report: CompleteEvaluationReport, output_path: str) -
 
             md_lines.append(f"### Question {qe.q_no}: {qe.q_name}")
             md_lines.append(f"> **Mode**: `{mode_str}` | **Pages**: {pages_str} | **Word Count**: {w_cnt} words")
-            md_lines.append(f"> **Marks Awarded**: **{qe.awarded_marks:.1f} / {qe.max_marks:.1f}** ({pct:.1f}%){gt_info} | **Status**: `{status_badge}`")
+            md_lines.append(f"> **Marks Awarded**: **{_awarded_text(qe)} / {qe.max_marks:.1f}** ({pct:.1f}%){gt_info} | **Status**: `{status_badge}`")
+            for i, (m, pg) in enumerate(zip(getattr(qe, "attempt_marks", []) or [], getattr(qe, "attempt_pages", []) or []), 1):
+                md_lines.append(f"> - Copy {i} (pages {', '.join(map(str, pg))}): **{m:.1f}**")
             md_lines.append("")
 
             # 1. Student Answer

@@ -311,6 +311,110 @@ class GemmaCudaEngine(BaseVLMEngine):
         print(f"[GemmaCudaEngine] Active context window set to {self.context_window} tokens.")
 
 
+    @staticmethod
+    def _multimodal_messages(prompt: str, system_prompt: Optional[str], thinking_mode: bool) -> List[Dict[str, Any]]:
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+
+        user_content: List[Dict[str, Any]] = [
+            {"type": "image"},
+            {"type": "text", "text": prompt}
+        ]
+
+        if thinking_mode:
+            user_content.append({"type": "text", "text": "\n(Include your analytical reasoning steps before concluding.)"})
+        else:
+            user_content.append({"type": "text", "text": "\n(Do NOT include any external commentary. Output only the requested result.)"})
+
+        messages.append({"role": "user", "content": user_content})
+        return messages
+
+    def generate_multimodal_batch(
+        self,
+        images: List[Image.Image],
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        temperature: float = 0.0,
+        top_p: float = 0.1,
+        max_new_tokens: int = 3072,
+        thinking_mode: bool = False,
+        **kwargs: Any
+    ) -> List[str]:
+        """One left-padded generate call for the same prompt on several images. Each row's input ids equal the
+        single-image input once the padding is removed. Falls back to one call per image if the batch does not
+        fit in GPU memory."""
+        import torch
+
+        if len(images) <= 1 or not (self.processor and hasattr(self.processor, "apply_chat_template")):
+            return super().generate_multimodal_batch(images, prompt, system_prompt, temperature, top_p,
+                                                     max_new_tokens, thinking_mode, **kwargs)
+
+        images = [im if im.mode == "RGB" else im.convert("RGB") for im in images]
+        formatted_prompt = self.processor.apply_chat_template(
+            self._multimodal_messages(prompt, system_prompt, thinking_mode), tokenize=False, add_generation_prompt=True
+        )
+        tokenizer = getattr(self.processor, "tokenizer", None)
+        old_side = getattr(tokenizer, "padding_side", None)
+        if tokenizer is not None:
+            tokenizer.padding_side = "left"
+        try:
+            inputs = self.processor(text=[formatted_prompt] * len(images), images=[[im] for im in images],
+                                    padding=True, return_tensors="pt")
+        finally:
+            if tokenizer is not None and old_side is not None:
+                tokenizer.padding_side = old_side
+
+        target_device = self.model.device if hasattr(self.model, "device") else "cuda"
+        inputs = {k: v.to(target_device) if hasattr(v, "to") else v for k, v in inputs.items()}
+
+        gen_kwargs: Dict[str, Any] = {
+            "max_new_tokens": max_new_tokens,
+            "do_sample": temperature > 0.0,
+            "use_cache": kwargs.get("use_cache", True),
+        }
+        max_time = kwargs.get("max_time")
+        if max_time is not None:
+            gen_kwargs["max_time"] = float(max_time)
+        if temperature > 0.0:
+            gen_kwargs["temperature"] = temperature
+            gen_kwargs["top_p"] = top_p
+
+        output_tokens = None
+        try:
+            with self._inference_lock, torch.inference_mode():
+                output_tokens = self.model.generate(**inputs, **gen_kwargs)
+        except RuntimeError as exc:
+            if not self._is_cuda_oom_error(exc):
+                raise
+        if output_tokens is None:
+            del inputs
+            print(f"[GemmaCudaEngine] CUDA OOM on a batch of {len(images)} images; reading them one by one...")
+            self.clear_cuda_cache()
+            return super().generate_multimodal_batch(images, prompt, system_prompt, temperature, top_p,
+                                                     max_new_tokens, thinking_mode, **kwargs)
+
+        try:
+            input_len = inputs["input_ids"].shape[1]
+            pad_id = getattr(tokenizer, "pad_token_id", None)
+            responses = []
+            for row in range(len(images)):
+                generated_tokens = output_tokens[row][input_len:]
+                prompt_len = int(inputs["attention_mask"][row].sum()) if "attention_mask" in inputs else input_len
+                comp_len = int((generated_tokens != pad_id).sum()) if pad_id is not None else len(generated_tokens)
+                # one usage record per image, so call counts match the one-by-one path
+                self.last_usage = {
+                    "prompt_tokens": prompt_len,
+                    "completion_tokens": comp_len,
+                    "total_tokens": prompt_len + comp_len,
+                    "context_window": self.context_window
+                }
+                responses.append(self.processor.decode(generated_tokens, skip_special_tokens=True).strip())
+            return responses
+        finally:
+            del output_tokens
+            del inputs
+
     def generate_multimodal(
         self,
         image: Image.Image,
@@ -327,22 +431,7 @@ class GemmaCudaEngine(BaseVLMEngine):
         if image.mode != "RGB":
             image = image.convert("RGB")
 
-        # Construct Chat Structure
-        messages = []
-        if system_prompt:
-            messages.append({"role": "system", "content": system_prompt})
-        
-        user_content: List[Dict[str, Any]] = [
-            {"type": "image"},
-            {"type": "text", "text": prompt}
-        ]
-        
-        if thinking_mode:
-            user_content.append({"type": "text", "text": "\n(Include your analytical reasoning steps before concluding.)"})
-        else:
-            user_content.append({"type": "text", "text": "\n(Do NOT include any external commentary. Output only the requested result.)"})
-
-        messages.append({"role": "user", "content": user_content})
+        messages = self._multimodal_messages(prompt, system_prompt, thinking_mode)
 
         # Process inputs
         if self.processor and hasattr(self.processor, "apply_chat_template"):

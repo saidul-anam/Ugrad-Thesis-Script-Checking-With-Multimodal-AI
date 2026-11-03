@@ -21,6 +21,24 @@ class BaseVLMEngine(ABC):
         """Generate response from an input image and prompt."""
         pass
 
+    def generate_multimodal_batch(
+        self,
+        images: List[Image.Image],
+        prompt: str,
+        system_prompt: Optional[str] = None,
+        temperature: float = 0.0,
+        top_p: float = 0.1,
+        max_new_tokens: int = 3072,
+        thinking_mode: bool = False,
+        **kwargs: Any
+    ) -> List[str]:
+        """The same prompt on several images, one answer per image, in order. Engines that can run the
+        requests together override this; the default runs them one by one."""
+        return [self.generate_multimodal(image=im, prompt=prompt, system_prompt=system_prompt,
+                                         temperature=temperature, top_p=top_p, max_new_tokens=max_new_tokens,
+                                         thinking_mode=thinking_mode, **kwargs)
+                for im in images]
+
     @abstractmethod
     def generate_text(
         self,

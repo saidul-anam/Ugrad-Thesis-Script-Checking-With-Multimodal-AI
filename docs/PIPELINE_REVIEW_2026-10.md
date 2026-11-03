@@ -305,7 +305,7 @@ Each class rubric now states the guide's grade expectation (section 5) as a qual
   | SE_06 (14 dev scripts) | 0.57 | 1.57 | positional |
   | SE_07 (18 dev scripts*) | 1.06 | 1.33 | positional |
   | SE_10 (23 dev scripts) | 0.17 | 0.52 | positional |
-  | SE_08 | — | — | waits for the key check below |
+  | SE_08 (21 dev scripts) | 3.52 | 1.67 | positional (key confirmed 2026-10-22; see below) |
 
   \*4 SE_07 scripts were read as `a b c d e f g h` while the teacher gave 8: the students rewrote the sentences, and without a sentence map the model listed them in writing order. Both conventions get these wrong, so they are excluded. A sentence map for SE_07 was drafted for the teacher (see below).
 
@@ -315,7 +315,7 @@ Each class rubric now states the guide's grade expectation (section 5) as a qual
   - The sentences are listed a..h, so their order gives nothing away.
   - SE_07 Stage 4 is re-run with the map (`eval_se_07_map`).
 
-  Under the order most SE_08 students wrote, relative order fits better (0.81 vs 1.29). That is decided once the key is confirmed. Keys without `scoring:` keep the old rule: the better of the two.
+  **SE_08 (decided 2026-10-22, commit 9f2f5ff):** the key `e b d h a c g f` was confirmed. Teacher marks cannot choose the convention here: the teacher gave 8 to 20 of the 21 dev scripts whatever the order, including `b c e d` and `e a c g d e b d`. Most students wrote `e b d h a f c g` (5 under positional scoring, 7 under relative order). So the key's own note, "absolute-position scoring", is used, as on SE_06/07/10. SE_08 Q9 MAE against the teacher is a key/teacher disagreement, not model error, and is reported separately. Keys without `scoring:` keep the old rule: the better of the two.
 - **Draft reference answers** for the six Mode B questions that have none (SE_07 Q2/Q10, SE_08 Q2/Q10, SE_10 Q8/Q9) are in `configs/answer_keys/drafts/mode_b_drafts.yaml`. The pipeline does not read this file.
   - Passage questions are drafted from the paper.
   - Textbook questions are drafted only where the drafter was sure, and marked `textbook`.
@@ -324,16 +324,21 @@ Each class rubric now states the guide's grade expectation (section 5) as a qual
 ### Review list for the teammate / a teacher
 
 1. **SE_08 Q9 rearrangement:** the key says `e b d h a c g f`. 20 of 35 students wrote `e b d h a f c g` and the teacher gave 8. Which is right?
+   - **Answer (2026-10-22): the key is right.** Positional scoring is now set in the key (see above).
 2. **SE_07 Q10:** the printed paper says `2 x 5 = 10`. The parsed paper, the rubric and the 90-mark total use 5. Which is right?
+   - **Answer (2026-10-22): 5 is right.** Nothing changes; the rubric and total already use 5.
 3. **SE_07 Q8:** the rubric calls it Sentence_Making (Mode A); the key calls it Sentence_Matching. The paper text lists full questions as the "cues", so it may have been typed from the answers.
 4. **SE_07 Q1c/Q1d and SE_10 Q1f:** the keys accept two options. Is that intended?
 5. **SE_06 Q5:** check the wording of the accepted answers.
 6. **SE_07 Q9:** the sentence-to-letter map is now in the key, confirmed by teacher marks (see above). Still check it against the printed paper. No scan of the SE_07 question paper is on the PC.
+   - **Answer (2026-10-22): no copy of the paper exists.** The map stays as it is, on the strength of the teacher marks.
 7. **Check the drafted Mode B answers**, then move them into the keys (`verified: true` covers them).
 8. **SE_10 key:** add `verified: true` once checked. The key also has no `question_id`; it uses `paper_id`.
 9. **Writing questions (for the expert):** in SE_10 the teacher never gave more than 8.5/15 on Q10 (story) or Q11 (dialogue). Model means are 8.5 and 9.6 against teacher means of 6.8. Is the teacher's scale compressed, or is the model lenient? This is not tuned either way.
 10. **SE_06_Q1_0004 is a different paper.** The scan answers grammar questions: parts of speech, articles, verb forms, transformation, a paragraph and a dialogue. That looks like English 2nd Paper. Its teacher-marks row matches that scan (Q1 = 2, as written in red on page 1), but it is filed under SE_06_Q1. It has no Gemini transcript and is left out of every class-6 comparison. Is there a 1st Paper scan for this student?
+    - **Answer (2026-10-22): no.** The script is marked `excluded` in `configs/splits/eval_split.csv` and left out of every evaluation (commit 561610f). Its scan was read and graded before the decision; those files are not used.
 11. **SE_08_Q1_0007** is a normal 1st Paper scan with teacher marks, but it has no Gemini transcript. Its pipeline grade can only be compared with the teacher.
+    - **Answer (2026-10-22): that is fine.**
 
 ---
 
@@ -442,10 +447,17 @@ Still running (2026-10-17 evening, in this order):
 3. **Class 10 Stage 4 re-evaluation:** the first run was interrupted. Then the repeatability check, SE_07 with the Q9 sentence map, and class 10 graded on the Oct-13 pipeline text (the cost of transcription errors).
 4. **The one-time score of the held-out class-10 test pages.**
 
-## Proposals not done (need a decision)
+## Follow-ups approved on 2026-10-22 (branch `review-followups`)
 
-- **Language bug in `orchestrator.py`.** Stage 4 reads `extraction.metadata["paper"]` as the language. Digitized imports store the paper ID there ("SE_08_Q1"), so without an explicit `question_input` the wrong question paper can be loaded. `evaluate_scripts.py` always passes it, so stored runs are unaffected. A small fix is ready to propose.
-- **Batch Stage 2b's line reads** into one call per page instead of one call per line.
+The three proposals below were approved on 2026-10-22. They are on the branch `review-followups`, which is merged only after `run_remaining.sh` ends: that runner uses the checked-out code, so changing it mid-run would mix code versions. All unit tests pass (357). The GPU checks are in `outputs/review_2026_10/run_followups.sh`.
+
+| Change | Commit | Effect on stored results | Check still needed |
+|---|---|---|---|
+| **Language bug in `orchestrator.py`.** Stage 4 read `extraction.metadata["paper"]` as the language. Digitized imports store the paper ID there ("SE_08_Q1"), so without an explicit `question_input` it looked for the paper under `outputs/questions/SE_08_Q1/` and fell back to the rubric context. It now takes `metadata["language"]`, else `"paper"` only when that is a language name. | 547ee60 | none: `evaluate_scripts.py` always passes the question | none |
+| **Batched Stage 2b line reads** (`pipeline.line_read_batch_size`, default 1). Engines get `generate_multimodal_batch`. The local engine makes one left-padded generate call per batch, and falls back to one by one on out-of-memory. Each row's input ids equal the single-image input once the padding is removed (checked on the Gemma 4 processor). | 5ced2df | none at the default of 1 | padded batches can change greedy outputs slightly: CER and time on the 56 dev pages at batch 8 (`batch8`) against `final` |
+| **vLLM serving.** `scripts/serve_vllm.sh` serves Google's QAT w4a16 checkpoint (`/mnt/models/google/gemma-4-31B-it-qat-w4a16-ct`) with the bf16 snapshot's chat template (the one the local engine uses; the QAT folder ships an older one). On a vLLM server, `LocalAPIEngine` sends what the local engine sends: the full-resolution image as lossless PNG, the same instruction suffix, no 1536-token cap, and `enable_thinking=false` through the chat template. It sends batches as concurrent requests, which the server batches. LM Studio and other servers keep the old request. | 74ef03d | none until adopted | the weights differ from the local engine's (QAT vs bitsandbytes 4-bit), so CER must be re-measured: `vllm_b1` and `vllm_b16` against `final`, then Stage 4 if adopted |
+
+**Not yet run in parallel:** with a server, the larger gain is several pages or scripts in flight at once. The pipeline reads one page at a time, so for now that means running two or three reading jobs on different scripts against one server. Decide this after the vLLM CER check.
 
 ---
 

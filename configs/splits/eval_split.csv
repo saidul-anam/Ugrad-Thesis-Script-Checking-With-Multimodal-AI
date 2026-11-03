@@ -2,7 +2,7 @@ script_id,paper,split
 SE_06_Q1_0001,SE_06_Q1,test
 SE_06_Q1_0002,SE_06_Q1,dev
 SE_06_Q1_0003,SE_06_Q1,dev
-SE_06_Q1_0004,SE_06_Q1,test
+SE_06_Q1_0004,SE_06_Q1,excluded
 SE_06_Q1_0005,SE_06_Q1,test
 SE_06_Q1_0006,SE_06_Q1,dev
 SE_06_Q1_0007,SE_06_Q1,test

@@ -232,6 +232,38 @@ class Stage4Evaluator:
             **base,
         )
 
+    @staticmethod
+    def _grade_copies(ans: AlignedAnswerItem, grade) -> QuestionEvaluationItem:
+        """A question answered in two or more places: grade each copy on its own.
+
+        When every copy is scored with the same mark, that is the mark. Otherwise the question is left for a person
+        to decide which copy counts (status `team_check`): `attempt_marks` holds every copy's mark and
+        `awarded_marks` the lowest, so the script total is reported as a range (Stage4EvaluationResult.final_score_max).
+        """
+        pages = ans.attempt_pages if len(ans.attempt_pages) == len(ans.attempts) else [ans.page_numbers] * len(ans.attempts)
+        evals = []
+        for i, (text, pg) in enumerate(zip(ans.attempts, pages), 1):
+            copy = ans.model_copy(update=dict(answer_text=text, page_numbers=pg, word_count=len(text.split()),
+                                              character_count=len(text), attempts=[], attempt_pages=[]))
+            print(f"[Stage 4 Modular] Q{ans.q_no} copy {i}/{len(ans.attempts)} (pages {', '.join(map(str, pg))})")
+            evals.append(grade(copy))
+        marks = [e.awarded_marks for e in evals]
+        agree = all(e.scoring_status == "scored" for e in evals) and len(set(marks)) == 1
+        lowest = min(range(len(evals)), key=lambda i: (evals[i].scoring_status == "scored", marks[i]))
+        qe = evals[0] if agree else evals[lowest]
+        qe.page_numbers = ans.page_numbers
+        qe.student_writing = ans.answer_text
+        qe.attempt_marks = marks
+        qe.attempt_pages = pages
+        qe.attempt_writing = list(ans.attempts)
+        qe.scoring_notes = [f"answered {len(evals)} times; copy {i} (pages {', '.join(map(str, pg))}): "
+                            f"{e.awarded_marks:g} ({e.scoring_status})" for i, (e, pg) in enumerate(zip(evals, pages), 1)] + qe.scoring_notes
+        if not agree:
+            qe.scoring_status = "team_check"
+            qe.examiner_feedback = (f"Answered {len(evals)} times; the copies got {' / '.join(f'{m:g}' for m in marks)} marks. "
+                                    f"A person decides which copy counts. " + qe.examiner_feedback)
+        return qe
+
     def evaluate_modular(
         self,
         answers: List[AlignedAnswerItem],
@@ -314,16 +346,21 @@ class Stage4Evaluator:
             if spec is not None:
                 key_section, key_entry = key_for_question(answer_key, q_canon)
                 print(f"[Stage 4 Modular] [{idx}/{len(answers)}] Q{ans.q_no} mode {spec.mode} ({spec.task_type}, {ans.word_count} words, max {q_max_marks:g}, key: {'yes' if key_entry else 'no'})...")
-                qe = self._evaluate_rubric_driven(
-                    ans, spec, key_section, key_entry, q_prompt_text, q_max_marks,
-                    question_obj.question_text if question_obj else "",
-                    temperature, top_p, max_new_tokens, thinking_mode, generation_max_time,
-                )
+
+                def grade(a: AlignedAnswerItem) -> QuestionEvaluationItem:
+                    return self._evaluate_rubric_driven(
+                        a, spec, key_section, key_entry, q_prompt_text, q_max_marks,
+                        question_obj.question_text if question_obj else "",
+                        temperature, top_p, max_new_tokens, thinking_mode, generation_max_time,
+                    )
+
+                qe = self._grade_copies(ans, grade) if len(ans.attempts) >= 2 else grade(ans)
                 gt_val = gt_canon.get(q_canon)
                 if gt_val is not None:
                     qe.human_ground_truth = gt_val
                     qe.delta = round(abs(qe.awarded_marks - gt_val), 2)
-                    deltas_incl.append(qe.delta)
+                    if qe.scoring_status != "team_check":
+                        deltas_incl.append(qe.delta)
                     if qe.scoring_status == "scored":
                         deltas.append(qe.delta)
                 gt_str = f" | Human GT: {gt_val} (Δ={qe.delta})" if gt_val is not None else ""
@@ -499,10 +536,16 @@ class Stage4Evaluator:
             missing_qs.append(q)
             total_max += max_mark
         unscored_qs = [qe.q_no for qe in question_evaluations if qe.scoring_status == "unscored"]
+        team_check = [qe for qe in question_evaluations if qe.scoring_status == "team_check"]
+        final_score_max = (round(total_awarded + sum(max(qe.attempt_marks) - qe.awarded_marks for qe in team_check), 2)
+                           if team_check else None)
         if missing_qs:
             print(f"[Stage 4 Modular] Missing/unattempted questions: {', '.join(missing_qs)}")
         if unscored_qs:
             print(f"[Stage 4 Modular] Unscored (unparseable model output): {', '.join(unscored_qs)}")
+        if team_check:
+            print(f"[Stage 4 Modular] Answered twice with different marks, for the team to check: "
+                  f"{', '.join('Q' + qe.q_no for qe in team_check)} (total {total_awarded:g}-{final_score_max:g})")
 
         percentage = round((total_awarded / total_max) * 100.0, 2) if total_max > 0 else 0.0
         mae_vs_human = round(sum(deltas) / len(deltas), 2) if deltas else None
@@ -516,6 +559,9 @@ class Stage4Evaluator:
         )
         if mae_vs_human is not None:
             feedback_summary += f" MAE vs human examiner over scored questions: {mae_vs_human:.2f} (including missing/unscored as 0: {mae_incl})."
+        if team_check:
+            feedback_summary += (f" {len(team_check)} question(s) answered twice with different marks wait for a team check; "
+                                 f"the total is {total_awarded:.1f}-{final_score_max:.1f}.")
 
         recommendations = [
             "Review sub-questions with significant score deductions.",
@@ -543,6 +589,8 @@ class Stage4Evaluator:
             scored_with_gt=len(deltas),
             missing_questions=missing_qs,
             unscored_questions=unscored_qs,
+            team_check_questions=[qe.q_no for qe in team_check],
+            final_score_max=final_score_max,
             rubric_driven=rubric_driven,
             overall_feedback=feedback_summary,
             actionable_recommendations=recommendations

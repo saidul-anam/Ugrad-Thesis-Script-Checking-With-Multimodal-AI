@@ -79,6 +79,16 @@ from src.pipeline.stage4_modes import load_rubric_specs
 
 
 
+def _metadata_language(metadata: Dict[str, Any]) -> Optional[str]:
+    """Language of an extraction. Pipeline extractions store it under "paper"; digitized imports store the
+    paper ID there ("SE_08_Q1") and the language under "language"."""
+    for key in ("language", "paper"):
+        value = str(metadata.get(key) or "").strip().lower()
+        if value in ("english", "bangla"):
+            return value
+    return None
+
+
 def _attribute_errors_to_pages(
     errors: List[Any],
     page_results: List[PageExtractionResult]
@@ -305,7 +315,8 @@ class ScriptCheckingPipeline:
         self.stage0b = Stage0bTeacherMarkExtractor(self.engine)
         self.stage1 = Stage1Transcriber(self.engine)
         self.stage2 = Stage2Verifier(self.engine, legacy_filters=getattr(self.config.pipeline, "legacy_text_rules", False))
-        self.line_reconciler = LineReconciler(self.engine)
+        self.line_reconciler = LineReconciler(self.engine,
+                                              read_batch_size=getattr(self.config.pipeline, "line_read_batch_size", 1))
         self.stage3 = Stage3ErrorAnalyzer(self.engine)
         self.stage4 = Stage4Evaluator(self.engine,
                                       calibration_gates=getattr(self.config.pipeline, "stage4_calibration_gates", False))
@@ -1442,7 +1453,7 @@ class ScriptCheckingPipeline:
 
         # Resolve Question Paper Matching
         question_obj: Optional[ExtractedQuestion] = None
-        lang = extraction.metadata.get("paper") or rubric_data.get("subject", "english")
+        lang = _metadata_language(extraction.metadata) or rubric_data.get("subject", "english")
         if isinstance(question_input, ExtractedQuestion):
             question_obj = question_input
         elif isinstance(question_input, str):
@@ -1481,7 +1492,6 @@ class ScriptCheckingPipeline:
         elif extraction.metadata.get("output_dir"):
             script_output_dir = extraction.metadata.get("output_dir")
         else:
-            lang = extraction.metadata.get("paper") or rubric_data.get("subject", "english")
             script_output_dir = os.path.join("outputs", "evaluated", lang, script_id)
         os.makedirs(script_output_dir, exist_ok=True)
 

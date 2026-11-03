@@ -239,6 +239,8 @@ class AlignedAnswerItem(BaseModel):
     errors: List[Dict[str, Any]] = Field(default_factory=list, description="Linguistic errors located within this answer")
     word_count: int = 0
     character_count: int = 0
+    attempts: List[str] = Field(default_factory=list, description="The separate copies when the student answered this question in two or more places, each opened by its own header; empty otherwise")
+    attempt_pages: List[List[int]] = Field(default_factory=list, description="Page numbers of each copy in `attempts`")
 
 
 class QuestionEvaluationItem(BaseModel):
@@ -262,7 +264,10 @@ class QuestionEvaluationItem(BaseModel):
     # Rubric-driven scoring (mode-based rubrics)
     task_mode: Optional[str] = Field(None, description="A_ITEM | B_POINT | C_BAND | generic")
     task_type: Optional[str] = None
-    scoring_status: str = Field("scored", description="scored | unscored (model output unusable) | blank_answer (segment has no text) | missing_no_segment (no answer segment found)")
+    scoring_status: str = Field("scored", description="scored | unscored (model output unusable) | blank_answer (segment has no text) | missing_no_segment (no answer segment found) | team_check (answered twice, the copies got different marks: a person picks the copy)")
+    attempt_marks: List[float] = Field(default_factory=list, description="Mark of each copy, in the order of AlignedAnswerItem.attempts, when the question was answered twice")
+    attempt_pages: List[List[int]] = Field(default_factory=list, description="Page numbers of each copy in `attempt_marks`")
+    attempt_writing: List[str] = Field(default_factory=list, description="Text of each copy in `attempt_marks`")
     items: List[Dict[str, Any]] = Field(default_factory=list, description="Per-item results (Mode A/B)")
     subscores: Dict[str, float] = Field(default_factory=dict, description="Criterion subscores (Mode C)")
     raw_total: Optional[float] = None
@@ -306,6 +311,8 @@ class Stage4EvaluationResult(BaseModel):
     scored_with_gt: int = Field(0, description="Number of scored questions that had a ground-truth mark")
     missing_questions: List[str] = Field(default_factory=list, description="Rubric/GT questions with no answer segment")
     unscored_questions: List[str] = Field(default_factory=list, description="Questions whose model output could not be scored")
+    team_check_questions: List[str] = Field(default_factory=list, description="Questions answered twice whose copies got different marks; a person picks the copy")
+    final_score_max: Optional[float] = Field(None, description="Total when every team-check question takes its higher copy; final_score takes the lower. None when there is nothing to check")
     rubric_driven: bool = Field(False, description="True when marks were computed from the mode-based rubric")
     provenance: Dict[str, Any] = Field(default_factory=dict, description="Git commit and hashes of the config, rubric, answer key, penalty profile and scoring code")
     overall_feedback: str = Field(..., description="Constructive teacher-level feedback.")
