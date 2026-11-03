@@ -1817,15 +1817,18 @@ def _has_unstruck_answer(text: str, order: List[str]) -> bool:
 def _repeated_attempts(parts: List["_Part"], order: Optional[List[str]] = None) -> Dict[str, List[Tuple[str, List[int]]]]:
     """Questions the student answered in two or more places, each place opened by its own header.
 
-    The parts are read in order and grouped into runs of consecutive parts filed under the same question. A question
-    with two or more runs that each start with a header part has been written twice, for example a crossed-out first
-    copy and a rewrite, or a misread question number. A run of the question without a header joins the copy before it
-    (the first copy when it comes first). A copy with no answer words once struck text is removed does not count:
-    it is empty (a header alone) or was already caught as crossed out. Returns {question: [(text, pages) of each copy]}.
+    The parts are read in order and grouped into runs of consecutive parts filed under the same question. A header
+    part on a new page whose question is the one just before it also starts a new run: the student wrote the question
+    again straight away, as when a copy is rewritten on the next page. A question with two or more runs that each
+    start with a header part has been written twice, for example a crossed-out first copy and a rewrite, or a misread
+    question number. A run of the question without a header joins the copy before it (the first copy when it comes
+    first). A copy with no answer words once struck text is removed does not count: it is empty (a header alone) or
+    was already caught as crossed out. Returns {question: [(text, pages) of each copy]}.
     """
     runs: List[Tuple[str, List["_Part"]]] = []
     for p in parts:
-        if runs and runs[-1][0] == p.q:
+        rewritten = p.source in EXPLICIT_SOURCES and bool(runs) and p.page != runs[-1][1][-1].page
+        if runs and runs[-1][0] == p.q and not rewritten:
             runs[-1][1].append(p)
         else:
             runs.append((p.q, [p]))

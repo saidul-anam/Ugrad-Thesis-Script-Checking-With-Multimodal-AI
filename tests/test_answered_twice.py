@@ -58,6 +58,18 @@ def test_an_answer_continued_on_the_next_page_is_not_a_repeat():
     assert all(a.attempts == [] for a in answers)
 
 
+def test_a_rewrite_on_the_next_page_is_a_second_copy():
+    answers = segment_script_into_questions(_extraction([
+        "Ans to the Q No. 3\n(a) show (b) great (c) cheered",
+        "Ans to the Q No. 3\n(a) jaw (b) outstanding (c) cheered",
+        "Ans to the Q No. 4\n(a) ugly (b) brave (c) clean",
+    ]), PAPER)
+    q3 = next(a for a in answers if a.q_no == "3")
+    assert len(q3.attempts) == 2 and q3.attempt_pages == [[1], [2]]
+    assert "show" in q3.answer_text and "jaw" in q3.answer_text      # the joined text is unchanged
+    assert next(a for a in answers if a.q_no == "4").attempts == []
+
+
 def test_a_copy_already_tagged_struck_is_not_a_second_copy():
     def q3(first_copy):
         answers = segment_script_into_questions(_extraction([
