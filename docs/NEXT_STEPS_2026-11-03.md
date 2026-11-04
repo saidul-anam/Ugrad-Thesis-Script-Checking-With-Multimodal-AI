@@ -20,6 +20,7 @@ logged out of Claude. Don't touch the session `phase3`: it isn't ours.
 | `stop_before_grading` | `stop_before_grading.sh` | Creates the STOP file once the last benchmark (`silver_final_no_vocab`) starts, so `run_remaining.sh` ends before its four grading jobs. These now run after the merge, with the final code (your decision). |
 | `final` | `run_final.sh` | Waits for `run_remaining.sh` to end, then does steps 2–7 (section 2). Started 16:16. |
 | `after_final` | `after_final.sh` | After `run_final.sh` logs `final: done`: reading accuracy vs the Opus text, classes 6/7/8/10, dev / test / all. |
+| `vllm_retry` | `run_vllm_retry.sh` | Added 2026-11-04 (section 3). The vLLM speed test, second try, after `after_final.sh`. About 1.5 h. |
 
 **Expected times (rough, from earlier runs):**
 
@@ -143,6 +144,14 @@ say "write up the step 7 results from docs/NEXT_STEPS_2026-11-03.md". All the nu
   list.
 - **Word list:** both benchmark numbers are reported. Nothing is read again (that would take about 27 h), so the
   choice only affects future runs.
+- **vLLM speed test, first try failed (2026-11-04 06:43):**
+  - At start-up, vLLM's FlashInfer sampler compiles a CUDA kernel, and this PC has no `nvcc`. `/usr/local/cuda` points to
+    `/mnt/models/script_checking/cuda-toolkit/`, which no longer exists. That link is system-wide, so I left it alone.
+  - `run_followups.sh` went on as designed, and the grading started at 07:02.
+  - Second try: `run_vllm_retry.sh` (tmux `vllm_retry`) sets `VLLM_USE_FLASHINFER_SAMPLER=0`, so vLLM uses its own
+    PyTorch sampler, which needs no compile step. Attention already runs on Triton. No repo code changes. It starts
+    only after the `after_final:` line, so it never shares the GPU with the grading. It has not been tried on the
+    GPU yet; if it fails, the reason is in `outputs/benchmarks/pages/vllm_server_retry.log`.
 - **Test split seen once early:** a check of the CER script on 2026-11-03 printed the test-split rows (CER vs Opus
   as on 2026-10-25: class-10 test pages Stage 1+2 6.32% micro). Nothing was tuned or decided on them.
 
@@ -162,4 +171,5 @@ say "write up the step 7 results from docs/NEXT_STEPS_2026-11-03.md". All the nu
 ```bash
 tmux new -d -s final outputs/review_2026_10/run_final.sh
 tmux new -d -s after_final outputs/review_2026_10/after_final.sh
+tmux new -d -s vllm_retry outputs/review_2026_10/run_vllm_retry.sh
 ```
