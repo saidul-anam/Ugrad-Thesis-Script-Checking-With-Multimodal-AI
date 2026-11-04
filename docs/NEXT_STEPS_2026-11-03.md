@@ -1,5 +1,7 @@
 # Pipeline review: the GPU steps, unattended (2026-11-03)
 
+**Done 2026-11-04 21:13.** All steps 1–7 finished. The results are in `docs/RESULTS_2026-11-04.md`; its section 8 lists what is left for you and the team.
+
 This replaces `docs/NEXT_STEPS_2026-10-25.md` as the place to restart from. That file still has the results of
 2026-10-25 and the reasons for each step.
 
