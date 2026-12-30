@@ -620,14 +620,12 @@ class Stage4Evaluator:
         mae_vs_human = round(sum(deltas) / len(deltas), 2) if deltas else None
         mae_incl = round(sum(deltas_incl) / len(deltas_incl), 2) if deltas_incl else None
 
-        # Build overall synthesis feedback
+        # Build overall synthesis feedback (student/report facing: keep benchmark MAE in dedicated fields)
         feedback_summary = (
             f"Modular evaluation completed across {len(question_evaluations)} questions "
             f"({len(question_evaluations) - len(missing_qs) - len(unscored_qs)} scored, {len(missing_qs)} missing/unattempted, {len(unscored_qs)} unscored). "
             f"Total awarded score: {total_awarded:.1f} out of {total_max:.1f} ({percentage:.1f}%)."
         )
-        if mae_vs_human is not None:
-            feedback_summary += f" MAE vs human examiner over scored questions: {mae_vs_human:.2f} (including missing/unscored as 0: {mae_incl})."
         if team_check:
             feedback_summary += (f" {len(team_check)} question(s) answered twice with different marks wait for a team check; "
                                  f"the total is {total_awarded:.1f}-{final_score_max:.1f}.")

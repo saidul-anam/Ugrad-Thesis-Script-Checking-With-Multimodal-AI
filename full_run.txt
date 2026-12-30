@@ -1,0 +1,18 @@
+# Start (auto-starts local QAT vLLM server on port 8020, writes to outputs_2/)
+tmux new-session -d -s full_run "./full_run.sh"
+# or include monolithic:
+# tmux new-session -d -s full_run "RUN_MONOLITHIC=1 ./full_run.sh"
+
+# Monitor
+sleep 2 && tail -f outputs_2/run_full.log
+tail -f outputs_2/vllm_server.log   # watch vLLM startup (~2 min)
+tmux attach -t full_run             # detach: Ctrl+b then d
+
+# Stop / Pause (frees GPU)
+tmux kill-session -t full_run
+# verify vLLM stopped too (if still listed, pkill -f "vllm serve.*8020"):
+ps aux | grep "vllm serve" | grep -v grep
+
+# Resume (skips finished scripts)
+tmux new-session -d -s full_run "./full_run.sh"
+sleep 2 && tail -f outputs_2/run_full.log

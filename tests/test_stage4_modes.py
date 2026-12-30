@@ -441,4 +441,42 @@ def test_table_completion_general_matching_variants():
     assert not _matches_accepted("ii) 8 in Bangla, 9 in English and 10 in Mathematics.", ["bangla, english, mathematics"], "Table_Completion")
 
 
+def test_evidence_in_answer_delimiters_and_strictness():
+    from src.pipeline.stage4_modes import evidence_in_answer
+
+    ans = (
+        "A friend in need, is a faniend indeed. Then, the other frofend climb bed down the tree. "
+        "I have a dry caugh, ewen, Anythink, cintoms, muck days. He did not pay any heed to them."
+    )
+    # Semicolon-joined real fragments verify cleanly
+    assert evidence_in_answer("faniend indeed; frofend climb bed", ans)
+    # Comma-separated list of real short tokens/errors verifies cleanly
+    assert evidence_in_answer("caugh, ewen, Anythink, cintoms, muck days", ans)
+    # Ellipsis-joined fragments verify cleanly
+    assert evidence_in_answer("A friend in need... climb bed down the tree", ans)
+    # Genuine misquote (pronoun change) still fails
+    assert not evidence_in_answer("she did not pay any heed to them", ans)
+    # Semicolon list containing a fabricated phrase still fails
+    assert not evidence_in_answer("faniend indeed; climbed a giant mountain", ans)
+    # Comma-separated list with one fabricated word still fails
+    assert not evidence_in_answer("caugh, ewen, fabricatedword", ans)
+    # Prose sentence containing a comma is still checked strictly (not split into single words)
+    assert not evidence_in_answer("A friend, in need was climbing fast", ans)
+
+
+def test_monolithic_prompt_has_no_band_guard():
+    import yaml
+    from src.prompts.stage4_rubric import build_stage4_prompt
+
+    rubric = yaml.safe_load(open("configs/rubrics/english_class7.yaml", "r", encoding="utf-8"))
+    prompt = build_stage4_prompt(
+        verified_transcript="Q11 sample story",
+        error_list={},
+        rubric_data=rubric,
+        question_id="SE_07_Q1",
+    )
+    assert "Do NOT state a total mark or a band" in prompt
+
+
+
 

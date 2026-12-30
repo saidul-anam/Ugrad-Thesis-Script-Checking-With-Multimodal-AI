@@ -1063,15 +1063,30 @@ def _words_only(s: str) -> str:
 
 
 def evidence_in_answer(evidence: str, answer_text: str) -> bool:
-    """True when every quoted fragment of the evidence (split at '...' ellipses; fragments of 3+ words)
-    occurs word-for-word in the student's answer. Evidence with no such fragment counts as verified."""
+    """True when every quoted fragment of the evidence occurs word-for-word in the student's answer.
+
+    Splits at ellipses ('...'/'…') and semicolons (';'). Fragments of 3+ words are checked verbatim;
+    if a fragment fails verbatim lookup and looks like a comma-separated list of short tokens/errors
+    (>= 3 parts, each <= 2 words), each non-empty item is checked individually so real typo lists
+    like 'caugh, ewen, Anythink, cintoms' do not trip the verifier. Prose sentences containing commas
+    still require an exact match. Evidence with no verifiable fragment counts as verified.
+    """
     ans = f" {_words_only(answer_text)} "
     quoted = re.findall(r'["\u201c\u2018]([^"\u201d\u2019]+)["\u201d\u2019]', evidence) or [evidence]
     for q in quoted:
-        for frag in re.split(r"\.\.\.|\u2026", q):
+        for frag in re.split(r"\.\.\.|\u2026|;", q):
             w = _words_only(frag)
-            if len(w.split()) >= 3 and f" {w} " not in ans:
-                return False
+            if len(w.split()) < 3:
+                continue
+            if f" {w} " in ans:
+                continue
+            if "," in frag:
+                parts = [_words_only(p) for p in frag.split(",")]
+                parts = [p for p in parts if p]
+                if len(parts) >= 3 and all(len(p.split()) <= 2 for p in parts):
+                    if all(f" {p} " in ans for p in parts):
+                        continue
+            return False
     return True
 
 

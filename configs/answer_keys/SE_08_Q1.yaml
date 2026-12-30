@@ -147,6 +147,63 @@ mode_a:
 # Source passages / poems for summary and theme questions, copied verbatim from the question paper
 # (outputs/questions/english/SE_08_Q1.json). Stage 4 uses them for the verbatim-copy and length checks and
 # shows them to the model; the segmenter uses their words as evidence for these questions.
+mode_b:
+  # Copied from configs/answer_keys/drafts/mode_b_drafts.yaml; Q2 is passage-based, Q10 is textbook-drafted (needs teacher check).
+  "2":
+    source: passage
+    task_type: Short_Answer
+    max_mark: 10
+    mark_per_item: 2.0
+    verified: false
+    items:
+      - label: a
+        question: "What does the word 'hygiene' mean?"
+        key_points: ["The practice of keeping ourselves clean", "Also keeping our home and work places clean"]
+      - label: b
+        question: "What is thought to be godliness?"
+        key_points: ["Hygiene is thought to be next to godliness"]
+      - label: c
+        question: "Why is 'hygiene' important?"
+        key_points: ["It is important for our good health"]
+      - label: d
+        question: "Why is 'hygiene' thought next to godliness?"
+        key_points: ["We cannot achieve anything physically, mentally or spiritually if we are unclean in body, mind and soul"]
+      - label: e
+        question: "What happens to an unclean person?"
+        key_points: ["Nobody likes an unclean person"]
+  "10":
+    source: textbook
+    task_type: Short_Answer
+    max_mark: 10
+    answer_any: 5
+    verified: false
+    note: "Drafted from the NCTB Class 8 textbook poems (Oh, They Say; The Children's Song; The field of the embroidered quilt; The Little Plant); needs teacher verification."
+    items:
+      - label: a
+        question: "What do people say about the poet's house in \"Oh, They Say\"?"
+        key_points: ["People say that the poet's house is not good / is worthless"]
+      - label: b
+        question: "Why does the poet say he cannot build a house in \"Oh, They Say\"?"
+        key_points: ["He has nothing to build with", "Life on earth is temporary / uncertain (he will not stay long)"]
+      - label: c
+        question: "Who do the children call upon for help in \"The Children's Song\"?"
+        key_points: ["God / Father in Heaven"]
+      - label: d
+        question: "What do the children want to build in \"The Children's Song\"?"
+        key_points: ["An undefiled heritage (a pure, honourable legacy/nation) from age to age"]
+      - label: e
+        question: "What is the woman's work compared to in \"The field of the embroidered quilt\"?"
+        key_points: ["Compared to the work of a poet writing verses (stitching her joys, sorrows, and life story into the quilt)"]
+      - label: f
+        question: "What does the quilt symbolize in \"The field of the embroidered quilt\"?"
+        key_points: ["The woman's love, memories, grief, and life story", "Traditional rural art and the hard work of village women"]
+      - label: g
+        question: "What does the sunshine say to the little plant?"
+        key_points: ["\"Wake! And creep to the light!\""]
+      - label: h
+        question: "How does the little plant respond?"
+        key_points: ["It hears the call, wakes up, and rises from the seed to see the wonderful outside world"]
+
 source_texts:
   "7": |
     Lord Byron was an English poet who lived from 1788 to 1824. His

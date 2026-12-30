@@ -22,6 +22,7 @@ share/python-wheels/
 *.egg
 MANIFEST
 outputs/
+outputs_2/
 data_without_pipeline/
 data/
 
@@ -99,6 +100,7 @@ temp_images/
 code/other/
 data/
 outputs/
+outputs_2/
 scratch/
 tmp/
 *.tar.gz

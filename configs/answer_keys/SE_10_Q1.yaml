@@ -162,6 +162,69 @@ mode_b:
           - "One of the most talented filmmakers and patriotic cultural figures"
           - "Sacrificed his career, resources, and eventually his life for the nation"
           - "Dedicated his entire creative work to national emancipation and democracy"
+  # Copied from configs/answer_keys/drafts/mode_b_drafts.yaml; textbook-drafted (needs teacher verification).
+  "8":
+    source: textbook
+    task_type: Poetry_Questions
+    max_mark: 10
+    answer_any: 5
+    verified: false
+    items:
+      - label: a
+        question: "What does the poet say about new ideas in the poem \"Books\"?"
+        key_points: ["When a reader opens a book, new ideas and people rise in their imagination (fancies) and eyes"]
+      - label: b
+        question: "How are the woods described in the poem \"Stopping by Woods on a Snowy Evening\"?"
+        key_points: ["Lovely, dark and deep", "Filling up with snow"]
+      - label: c
+        question: "What is unique about the mothers in the poem \"Two Mothers Remembered\"?"
+        key_points: ["They are the same person at two different stages of life (strong/nurturing young mother vs. frail/memory-impaired elderly mother)"]
+      - label: d
+        question: "What are the books compared to in the poem \"Books\"?"
+        key_points: ["Magic boxes that a child can unlock with a touch", "Worlds of wonder"]
+      - label: e
+        question: "Why does the poet call time a \"gipsy\" in the poem \"Time, You Old Gipsy Man\"?"
+        key_points: ["Like a gipsy, time never stays in one place; it keeps moving on", "No one can make time stay, even with gifts"]
+      - label: f
+        question: "What does the \"cruel crawling foam\" signify in the poem \"The Sands of Dee\"?"
+        key_points: ["The rising tide that crept over the sands and drowned Mary", "The cruelty and danger of the sea"]
+      - label: g
+        question: "How does the speaker's role change in the poem \"Two Mothers Remembered\"?"
+        key_points: ["Role reversal: the once-caring mother becomes like a child, and the daughter becomes her strength and caregiver"]
+      - label: h
+        question: "How does the poem \"Books\" describe books as magical?"
+        key_points: ["Like magic boxes unlocked with a touch; the room melts away and the reader sails to other lands and ages"]
+  "9":
+    source: textbook
+    task_type: Story_Questions
+    max_mark: 10
+    answer_any: 5
+    verified: false
+    items:
+      - label: a
+        question: "What condition did Shylock place on the loan he gave to Antonio?"
+        key_points: ["If Antonio could not repay on the agreed day, Shylock could cut a pound of flesh from his body"]
+      - label: b
+        question: "Why did Rosamond's mother refuse to buy jewelry?"
+        key_points: ["She had no real use/need for it", "She believed in finding out the use of something before buying it"]
+      - label: c
+        question: "What does the phrase \"all that glitters is not gold\" signify in the story \"The Merchant of Venice\"?"
+        key_points: ["Outward appearance can deceive; what looks valuable may not be", "Message in the gold casket chosen by a suitor who judged by appearance"]
+      - label: d
+        question: "Why did Rosamond choose the purple jar over the shoes?"
+        key_points: ["She was attracted by its bright, beautiful colour and thought it would be useful/beautiful", "She ignored her real need for new shoes"]
+      - label: e
+        question: "How did Portia trick Shylock with the bond's wording?"
+        key_points: ["The bond gave him a pound of flesh but not a drop of blood", "He could not take the flesh without shedding blood, so he lost the case"]
+      - label: f
+        question: "How did Rosamond's decision affect her daily life?"
+        key_points: ["The jar was plain glass filled with coloured liquid, so it was useless", "Her worn-out shoes made it hard to walk; she could not go out (with her father) as planned"]
+      - label: g
+        question: "What was Portia's father's strange plan to choose her husband and why did he do so?"
+        key_points: ["Suitors had to choose one of three caskets (gold, silver, lead); the one holding her portrait won her", "He wanted a husband who would value true worth over outward show"]
+      - label: h
+        question: "What lesson did Rosamond learn from her experience?"
+        key_points: ["Choose what is useful and needed rather than what only looks attractive", "Think before choosing"]
 
 # Source passages / poems for summary and theme questions, copied verbatim from the question paper
 # (outputs/questions/english/SE_10_Q1.json). Stage 4 uses them for the verbatim-copy and length checks and

@@ -172,7 +172,7 @@ def _build_mode_based_monolithic_prompt(
                 "criteria_reasoning": {k: {"marks": 0.0, "justification": "...", "evidence": "..."} for k in sp.criteria_ceilings},
                 "strengths": ["..."],
                 "weaknesses": ["..."],
-                "examiner_reasoning": "1-2 sentences.",
+                "examiner_reasoning": "2 sentences on the main strengths and weaknesses behind the criterion marks. Do NOT state a total mark or a band: the software adds the criteria, applies caps and reports the total.",
                 "structural_audit": audit_obj,
                 "student_answer": "verbatim excerpt of student's answer for this question",
             }

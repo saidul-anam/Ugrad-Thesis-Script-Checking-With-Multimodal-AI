@@ -104,19 +104,19 @@ mode_a:
         correct_version: "The mission proved that the combination of science, teamwork, and human courage can achieve interplanetary travel."
 
   "8":
-    task_type: Sentence_Matching
+    task_type: Sentence_Making
     mark_per_item: 1.0
     items:
       - label: a
-        accepted: ["do you know where the post office is", "where the post office is", "where is the post office", "do you know where is the post office", "where the post office is?"]
+        accepted: ["do you know where the post office is", "where the post office is", "do you know where the post office is?", "where the post office is?"]
       - label: b
-        accepted: ["do you know what the postmaster does", "what the postmaster does", "what does the postmaster do", "do you know what does the postmaster do", "what the postmaster does?"]
+        accepted: ["do you know what the postmaster does", "what the postmaster does", "do you know what the postmaster does?", "what the postmaster does?"]
       - label: c
-        accepted: ["do you know why the postmaster is so happy", "why the postmaster is so happy", "why is the postmaster so happy", "why does the postmaster look so happy", "why the postmaster looks so happy", "do you know why does the postmaster look so happy"]
+        accepted: ["do you know why the postmaster is so happy", "why the postmaster is so happy", "why the postmaster looks so happy", "do you know why the postmaster looks so happy"]
       - label: d
-        accepted: ["do you know where his children go to school", "where his children go to school", "where do his children go to school", "where does his children go to school", "which school his children go to", "do you know which school his children go to"]
+        accepted: ["do you know where his children go to school", "where his children go to school", "which school his children go to", "do you know which school his children go to"]
       - label: e
-        accepted: ["do you know when the postmaster comes to the office", "do you know when the postmaster comes to the post office", "when the postmaster comes to the post office", "when does the postmaster come to the post office", "when does the postmaster come to the office", "when the postmaster comes to the office"]
+        accepted: ["do you know when the postmaster comes to the office", "do you know when the postmaster comes to the post office", "when the postmaster comes to the post office", "when the postmaster comes to the office"]
 
   "9":
     task_type: Rearrangement
@@ -147,6 +147,59 @@ mode_a:
 # Source passages / poems for summary and theme questions, copied verbatim from the question paper
 # (outputs/questions/english/SE_07_Q1.json). Stage 4 uses them for the verbatim-copy and length checks and
 # shows them to the model; the segmenter uses their words as evidence for these questions.
+mode_b:
+  # Copied from configs/answer_keys/drafts/mode_b_drafts.yaml; Q2 is passage-based, Q10 is textbook-drafted (needs teacher check).
+  "2":
+    source: passage
+    task_type: Short_Answer
+    max_mark: 10
+    mark_per_item: 2.0
+    verified: false
+    items:
+      - label: a
+        question: "Where do Joynul and Nazma live?"
+        key_points: ["They live in a small village"]
+      - label: b
+        question: "What work does Joynul do for the villagers?"
+        key_points: ["He is a carpenter: makes chairs, tables, pira and other furniture", "He also does small repair work"]
+      - label: c
+        question: "Why does Joynul face financial difficulties?"
+        key_points: ["He does not find work every day; his income is irregular", "He lives from hand to mouth"]
+      - label: d
+        question: "What does Nazma do throughout the day?"
+        key_points: ["She does all the household work from morning to night", "She works hard to take care of her family"]
+      - label: e
+        question: "How does Nazma contribute to her children's early education?"
+        key_points: ["She sits with her children and teaches them Bangla and English alphabets and numbers"]
+  "10":
+    source: textbook
+    task_type: Short_Answer
+    max_mark: 5          # matches rubric/parsed paper (5); printed paper prints 2 x 5 = 10 — confirm with teacher
+    answer_any: 5
+    verified: false
+    items:
+      - label: a
+        question: "In the poem \"Whose Child is this?\", what is the parent's responsibility?"
+        key_points: ["Caring for the child's daily needs (bathing, combing hair, choosing clothes)", "Guiding and preparing the child to be good and do what is right"]
+      - label: b
+        question: "In the poem \"Leisure\", what is the poet's suggestion about nature?"
+        key_points: ["We should take time to stand and stare at the beauty of nature"]
+      - label: c
+        question: "In the poem \"Leisure\", how does the poet feel about life without nature?"
+        key_points: ["A life full of care with no time to stand and stare at nature is poor / meaningless"]
+      - label: d
+        question: "In the poem \"Whose Child is this?\", how does the parent show care for the child?"
+        key_points: ["With love/tender smile, looks after daily physical care (bath, hair, clothes) and teaches good conduct"]
+      - label: e
+        question: "In the poem \"Whose Child is this?\", how does the teacher describe their role?"
+        key_points: ["Guiding and directing the child's mind", "Teaching the child to be gentle, kind, follow rules, and learn well at school"]
+      - label: f
+        question: "In the poem \"Leisure\", why does the poet criticize our busy life?"
+        key_points: ["Busy, care-filled life leaves no time to enjoy the beauty of nature", "Such a life is poor"]
+      - label: g
+        question: "In the poem \"Leisure\", what beauty of nature does the poet mention?"
+        key_points: ["Standing under the boughs like sheep or cows", "Squirrels hiding nuts in the grass in the woods", "Streams full of stars like skies at night", "Beauty's glance and her dancing feet"]
+
 source_texts:
   "7": |
     Apollo 11 was an American space expedition to the Moon that began on July 16, 1969. The spacecraft was launched from Florida, USA, carrying three astronauts: Neil Armstrong, Edwin Aldrin, and Michael Collins. The world watched the mission with excitement.
