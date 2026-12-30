@@ -13,44 +13,188 @@ from src.utils.transcript_markup import normalize_markup
 from src.utils.linguistic_sanitizer import get_english_lexicon
 
 
+_LATEX_PROTECT_CMDS = (
+    "rightarrow", "leftarrow", "leftrightarrow",
+    "times", "theta", "tau",
+    "frac", "forall",
+    "bullet", "beta", "binom",
+    "neq",
+)
+_LATEX_PROTECT_RE = re.compile(rf'(?<!\\)\\({"|".join(_LATEX_PROTECT_CMDS)})\b')
+_ESCAPE_SEQ_RE = re.compile(r'\\(u[0-9a-fA-F]{4}|.)')
+
+
 def sanitize_latex_json(text: str) -> str:
-    """Ensure LaTeX commands like \\rightarrow don't get unescaped into control characters like \\r."""
-    for cmd in ["rightarrow", "times", "frac", "bullet"]:
-        text = re.sub(rf'(?<!\\)\\{cmd}', rf'\\\\{cmd}', text)
-    return text
+    """Ensure LaTeX commands and invalid backslash escapes (e.g. \\rightarrow, \\phi) stay valid JSON."""
+    text = _LATEX_PROTECT_RE.sub(r'\\\\\1', text)
+
+    def _fix_escape(m: re.Match) -> str:
+        seq = m.group(1)
+        if seq in ('"', '\\', '/', 'b', 'f', 'n', 'r', 't') or (len(seq) == 5 and seq.startswith('u')):
+            return '\\' + seq
+        return '\\\\' + seq
+
+    return _ESCAPE_SEQ_RE.sub(_fix_escape, text)
+
+
+def _repair_unescaped_quotes(text: str) -> str:
+    """Fallback pass: escape unescaped double quotes inside JSON string values."""
+    out: List[str] = []
+    in_string = False
+    escaped = False
+    n = len(text)
+
+    def _next_non_ws(pos: int) -> Tuple[Optional[str], int]:
+        while pos < n and text[pos] in " \t\r\n":
+            pos += 1
+        return (text[pos], pos) if pos < n else (None, pos)
+
+    for i, ch in enumerate(text):
+        if not in_string:
+            out.append(ch)
+            if ch == '"':
+                in_string = True
+            continue
+        if escaped:
+            out.append(ch)
+            escaped = False
+            continue
+        if ch == '\\':
+            out.append(ch)
+            escaped = True
+            continue
+        if ch == '"':
+            nxt, nxt_pos = _next_non_ws(i + 1)
+            if nxt is None or nxt in (':', '}', ']'):
+                in_string = False
+                out.append(ch)
+            elif nxt == ',':
+                after, after_pos = _next_non_ws(nxt_pos + 1)
+                valid_after = (
+                    after is None
+                    or after in ('"', '{', '[', '}', ']', '-')
+                    or after.isdigit()
+                    or text[after_pos:].startswith(("true", "false", "null"))
+                )
+                if valid_after:
+                    in_string = False
+                    out.append(ch)
+                else:
+                    out.append('\\"')
+            else:
+                out.append('\\"')
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _close_truncated_json(candidate: str) -> Optional[Dict[str, Any]]:
+    """Close open string literals and nested [/{ containers in LIFO order."""
+    in_string = False
+    escaped = False
+    stack: List[str] = []
+    for ch in candidate:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        else:
+            if ch == '"':
+                in_string = True
+            elif ch == '{':
+                stack.append('}')
+            elif ch == '[':
+                stack.append(']')
+            elif ch in ('}', ']') and stack and stack[-1] == ch:
+                stack.pop()
+
+    attempts = []
+    base = candidate.rstrip()
+    if in_string:
+        if escaped:
+            base = base[:-1]
+        attempts.append(base + '"' + "".join(reversed(stack)))
+    # Strip partial trailing key/value and recompute stack
+    trimmed = re.sub(r',\s*"[^"]*"?\s*:\s*[^,}\]]*$', '', base)
+    trimmed = re.sub(r',\s*"[^"]*"?\s*$', '', trimmed)
+    trimmed = re.sub(r',\s*$', '', trimmed)
+    attempts.append(base + "".join(reversed(stack)))
+    if trimmed != base:
+        t_in = False
+        t_esc = False
+        t_stack: List[str] = []
+        for ch in trimmed:
+            if t_in:
+                if t_esc:
+                    t_esc = False
+                elif ch == '\\':
+                    t_esc = True
+                elif ch == '"':
+                    t_in = False
+            else:
+                if ch == '"':
+                    t_in = True
+                elif ch == '{':
+                    t_stack.append('}')
+                elif ch == '[':
+                    t_stack.append(']')
+                elif ch in ('}', ']') and t_stack and t_stack[-1] == ch:
+                    t_stack.pop()
+        t_cand = trimmed + ('"' if t_in else '') + "".join(reversed(t_stack))
+        attempts.append(t_cand)
+
+    for att in attempts:
+        att_clean = re.sub(r',\s*([}\]])', r'\1', att)
+        try:
+            obj = json.loads(att_clean)
+            if isinstance(obj, dict):
+                return obj
+        except Exception:
+            pass
+    return None
 
 
 def _extract_json_from_text(text: str) -> Optional[Dict[str, Any]]:
-    """Extract JSON object from string even if surrounded by markdown code blocks."""
-    text = sanitize_latex_json(text.strip())
-    match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
-    if match:
+    """Extract JSON object from string even if surrounded by markdown, trailing prose, or minor escapes."""
+    text = sanitize_latex_json((text or "").strip())
+    if not text:
+        return None
+
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL):
         try:
-            return json.loads(match.group(1))
-        except Exception:
-            pass
-    
-    first_brace = text.find("{")
-    last_brace = text.rfind("}")
-    if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
-        try:
-            return json.loads(text[first_brace:last_brace + 1])
+            obj = json.loads(match.group(1))
+            if isinstance(obj, dict):
+                return obj
         except Exception:
             pass
 
-    # Resilient fallback: attempt to repair truncated JSON by balancing braces
+    first_brace = text.find("{")
     if first_brace != -1:
-        candidate = text[first_brace:].strip()
-        candidate = re.sub(r',\s*"[^"]*"?\s*:\s*[^,}\]]*$', '', candidate)
-        candidate = re.sub(r',\s*"[^"]*"?\s*$', '', candidate)
-        candidate = re.sub(r',\s*$', '', candidate)
-        open_curlies = candidate.count("{") - candidate.count("}")
-        open_squares = candidate.count("[") - candidate.count("]")
-        repaired = candidate + ("]" * max(0, open_squares)) + ("}" * max(0, open_curlies))
-        try:
-            return json.loads(repaired)
-        except Exception:
-            pass
+        tail = text[first_brace:]
+        repaired_quotes = _repair_unescaped_quotes(tail)
+        # Try exact raw_decode on cleaned variants (handles trailing prose with braces + trailing commas)
+        for variant in (
+            tail,
+            re.sub(r',\s*([}\]])', r'\1', tail),
+            repaired_quotes,
+            re.sub(r',\s*([}\]])', r'\1', repaired_quotes),
+        ):
+            try:
+                obj, _ = decoder.raw_decode(variant, 0)
+                if isinstance(obj, dict):
+                    return obj
+            except Exception:
+                pass
+
+        # Resilient fallback: repair truncated JSON in LIFO container order
+        for raw_cand in (tail, repaired_quotes):
+            repaired = _close_truncated_json(raw_cand)
+            if repaired is not None:
+                return repaired
 
     return None
 

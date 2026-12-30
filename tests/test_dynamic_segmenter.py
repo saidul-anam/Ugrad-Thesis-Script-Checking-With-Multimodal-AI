@@ -428,3 +428,99 @@ def test_unnumbered_header_line_starts_a_new_section():
     # ordinary lines that merely mention a question or an answer do not split
     body = "He asked a question.\nThe answer was no.\nQuestions and answers are useful."
     assert len(_split_page_sections(body)) == 1
+
+
+def _page(page_no: int, text: str) -> PageExtractionResult:
+    return PageExtractionResult(
+        page_no=page_no,
+        stage1_transcription=Stage1TranscriptionResult(raw_transcript=text),
+        stage2_verification=Stage2VerificationResult(verified_transcript=text, agreement_rate=1.0),
+        stage3_errors=Stage3ErrorResult(errors=[]),
+    )
+
+
+def test_circled_headers_vs_circled_subitems():
+    from src.pipeline.answer_segmenter import _split_page_sections, _explicit_header_of_line
+
+    order = ["1", "2", "3", "4", "5", "6", "7"]
+    # Question headers written as standalone circled digits or followed by item (a)/A./@ split cleanly
+    assert _explicit_header_of_line("⑥", order) == "6"
+    assert _explicit_header_of_line("③ A. (a) Smokey cheered", order) == "3"
+    assert _explicit_header_of_line("⑥ @ True", order) == "6"
+
+    # Sub-items inside answers ('⑥ Ans: ...', '①(a + v)', '⑥False') are left untouched
+    assert _explicit_header_of_line("⑥ Ans: Rosamond wanted the jar.", order) is None
+    assert _explicit_header_of_line("①(a + v) Deforestation means cutting trees.", order) is None
+    assert _explicit_header_of_line("⑥False", order) is None
+
+    page = "Ans to the Q No. 5\n(i) born in 1788\n⑥\n\nⓐ) False. He lived in England."
+    secs = _split_page_sections(page)
+    assert len(secs) == 2
+    assert _explicit_header_of_line(secs[1].strip().split("\n")[0], order) == "6"
+
+
+def test_ocr_header_typos_and_struck_header_recovery():
+    from src.pipeline.answer_segmenter import _split_page_sections, _explicit_header_of_line
+
+    order = ["5", "6", "7", "10"]
+    assert _explicit_header_of_line("As Answer to Question No. 7", order) == "7"
+    assert _explicit_header_of_line("1ono:Ques:Ans:", order) == "10"
+    assert len(_split_page_sections("Ans to the ans no. ()\nSny Ant\na) Traditional (syn) - classic")) == 1
+    secs = _split_page_sections("a) quilt\nb) pattern\nAns to the ans no. ()\nSny Ant\na) Traditional (syn) - classic")
+    assert len(secs) == 2
+
+    schema = ExtractedQuestion(
+        question_id="SYNTH_Q",
+        question_text="Synthetic Paper",
+        sub_questions=[
+            {"q_no": "6", "name": "True or False", "task_type": "True_False", "marks": 5.0},
+            {"q_no": "7", "name": "Summary Writing", "task_type": "Summary", "marks": 10.0},
+        ],
+    )
+    # Struck header followed by unstruck body + continuation page recovers Q7
+    ext = ExtractionResult(
+        script_id="SYNTH_STRUCK_REC",
+        image_path="SYNTH_STRUCK_REC.pdf",
+        timestamp="2026-12-04T00:00:00",
+        pages=[
+            _page(1, "Answering to the Question No 6\na) True\nb) False\n[struck: answering to the Question No 7]\nThe story describes a small boy who"),
+            _page(2, "never gives up and works hard every day to improve himself."),
+        ],
+        stage1_transcription=Stage1TranscriptionResult(raw_transcript=""),
+        stage2_verification=Stage2VerificationResult(verified_transcript="", agreement_rate=1.0),
+        stage3_errors=Stage3ErrorResult(errors=[]),
+    )
+    aligned = segment_script_into_questions(ext, question_obj=schema)
+    by_q = {a.q_no: a for a in aligned}
+    assert "7" in by_q
+    assert by_q["7"].page_numbers == [1, 2]
+    assert "never gives up" in by_q["7"].answer_text
+
+
+def test_structural_fingerprints_tf_vocab_mcq_and_no_prose_false_positive():
+    from src.pipeline.answer_segmenter import detect_structural_fingerprint
+
+    schema = ExtractedQuestion(
+        question_id="SYNTH_FP",
+        question_text="English Paper",
+        sub_questions=[
+            {"q_no": "1", "name": "MCQ", "task_type": "MCQ", "marks": 7.0},
+            {"q_no": "2", "name": "Short Answer", "task_type": "Short_Answer", "marks": 8.0},
+            {"q_no": "4", "name": "Synonyms and Antonyms", "task_type": "Vocabulary", "marks": 5.0},
+            {"q_no": "5", "name": "Information Transfer", "task_type": "Table_Completion", "marks": 5.0},
+            {"q_no": "6", "name": "True or False", "task_type": "True_False", "marks": 5.0},
+            {"q_no": "8", "name": "Sentence Matching", "task_type": "Sentence_Matching", "marks": 5.0},
+        ],
+    )
+    order = ["1", "2", "4", "5", "6", "8"]
+
+    assert detect_structural_fingerprint("a) False. Statement A.\nb) True.\nc) False.", schema, order) == "6"
+    assert detect_structural_fingerprint("Sny Ant\na) Traditional (syn) - classic\nb) Expensive (ant) - cheap", schema, order) == "4"
+    assert detect_structural_fingerprint("a. i. urban area\nb. ii. daily needs\nc. iv. caregiver", schema, order) == "1"
+    assert detect_structural_fingerprint("QNO QIAI\nal (a+ iii;\nbl (b+y)", schema, order) == "8"
+
+    # Must NOT mistake prose sentences ('a teacher ...', 'a) I went...') or 5-item table (i..v) for MCQ
+    assert detect_structural_fingerprint("a) I went home early.\nb) I met my friend there.", schema, order) is None
+    assert detect_structural_fingerprint("After a long wait I went home.", schema, order) is None
+    assert detect_structural_fingerprint("a) i. one\nb) ii. two\nc) iii. three\nd) iv. four\ne) v. five", schema, order) is None
+

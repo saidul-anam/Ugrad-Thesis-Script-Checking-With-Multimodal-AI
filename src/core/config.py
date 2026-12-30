@@ -44,7 +44,7 @@ class ModelConfig(BaseModel):
 class DecodingConfig(BaseModel):
     temperature: float = Field(0.0, description="Sampling temperature (0.0 for greedy)")
     top_p: float = Field(0.1, description="Nucleus sampling cutoff")
-    max_new_tokens: int = Field(3072, description="Maximum new generation tokens")
+    max_new_tokens: int = Field(4096, description="Maximum new generation tokens")
     do_sample: bool = Field(False, description="Whether sampling is active (False for greedy)")
     thinking_mode: bool = Field(False, description="Ablation flag for reasoning/thinking mode (global fallback)")
 
@@ -63,7 +63,7 @@ class PipelineStageConfig(BaseModel):
     stage3_error_extraction: bool = True
     stage4_rubric_evaluation: bool = True
     line_reconciliation: bool = Field(
-        False,
+        True,
         description="Stage 2b: re-read every text line as a crop and resolve disagreements with the page "
                     "transcript by order-debiased forced choice on the crop (src/pipeline/line_reconciler.py)"
     )
@@ -100,7 +100,7 @@ class PipelineStageConfig(BaseModel):
     stage1_thinking_mode: bool = Field(False, description="Stage 1 verbatim thinking mode (keep False to prevent transcript corruption)")
     stage2_thinking_mode: bool = Field(False, description="Stage 2 verification thinking mode (structured reasoning in JSON reason field)")
     stage3b_thinking_mode: bool = Field(True, description="Stage 3b evidence arbitration thinking mode (deep allograph deliberation)")
-    stage4_thinking_mode: bool = Field(True, description="Stage 4 rubric evaluation thinking mode (analytical criteria deliberation)")
+    stage4_thinking_mode: bool = Field(False, description="Stage 4 rubric evaluation thinking mode (analytical criteria deliberation)")
     stage4_calibration_gates: bool = Field(
         False,
         description="Ablation: apply each rubric's `calibration_gates` block (the hand-set error-density, story "
@@ -119,8 +119,8 @@ class ArbitrationWeights(BaseModel):
     bias: float = Field(-0.3, description="Intercept (negative => default leans GENUINE when no evidence)")
     phonetic: float = Field(0.6, description="Weight of (1 - phonetic plausibility)")
     writer: float = Field(1.2, description="Weight of the per-writer learned confusion prior")
-    consensus: float = Field(2.6, description="Weight of augmented re-read agreement signal")
-    forced_choice: float = Field(2.0, description="Weight of the forced-choice crop verdict")
+    consensus: float = Field(2.0, description="Weight of augmented re-read agreement signal")
+    forced_choice: float = Field(2.4, description="Weight of the forced-choice crop verdict")
 
 
 class ArbitrationConfig(BaseModel):

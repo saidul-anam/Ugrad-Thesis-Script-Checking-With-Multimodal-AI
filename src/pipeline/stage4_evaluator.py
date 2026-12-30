@@ -14,6 +14,7 @@ from src.prompts.stage4_rubric import build_stage4_prompt, STAGE4_SYSTEM_PROMPT
 from src.prompts.stage4_modular import build_modular_question_prompt, STAGE4_MODULAR_SYSTEM_PROMPT
 from src.pipeline.stage2_verifier import _extract_json_from_text
 from src.pipeline.stage4_modes import (
+    rubric_is_mode_based,
     load_rubric_specs, load_answer_key, key_for_question, source_text_for_question, key_source_text,
     build_mode_a_prompt, build_mode_b_prompt, build_mode_c_prompt,
     score_mode_a, score_mode_b, score_mode_c, snap_half, band_for, STAGE4_MODES_SYSTEM_PROMPT,
@@ -40,11 +41,41 @@ def class_test_questions(question_obj: Optional[ExtractedQuestion]) -> Dict[str,
 
 # "Class Test : 10" closes some papers; it is a mark line, not part of the last question
 _CLASS_TEST_LINE_RE = re.compile(r'\n\s*(?:[0-9]{1,2}\.\s*)?class[\s_-]*test\b[^\n]*', re.I)
+_TRAILING_PAGE_MARKER_RE = re.compile(r'(?:\n\s*---\s*PAGE\s+\d+\s*---\s*)+\Z', re.I)
+
+
+def _strip_foreign_passages(snippet: str, q_key: str, answer_key: Dict[str, Any]) -> str:
+    """Remove any declared `passages:` text whose `questions` list excludes `q_key`."""
+    passages = (answer_key or {}).get("passages") or []
+    if not passages or not snippet:
+        return snippet
+    for psg in passages:
+        qs = {canonicalize_question_key(str(x)) for x in (psg.get("questions") or [])}
+        if qs and q_key in qs:
+            continue
+        p_text = str(psg.get("text") or "").strip()
+        if not p_text:
+            continue
+        if p_text in snippet:
+            snippet = snippet.replace(p_text, "")
+            continue
+        # Fallback: strip individual paragraphs/lines (>= 30 chars) belonging to the foreign passage
+        for para in [p.strip() for p in p_text.splitlines() if len(p.strip()) >= 30]:
+            if para in snippet:
+                snippet = snippet.replace(para, "")
+            else:
+                norm_para = " ".join(para.split())
+                kept_lines = [ln for ln in snippet.splitlines() if " ".join(ln.split()) != norm_para]
+                if len(kept_lines) != len(snippet.splitlines()):
+                    snippet = "\n".join(kept_lines)
+    snippet = re.sub(r'\n{3,}', '\n\n', snippet)
+    return snippet.strip()
 
 
 def get_sub_question_prompt_and_marks(
     q_no: str,
-    question_obj: Optional[ExtractedQuestion]
+    question_obj: Optional[ExtractedQuestion],
+    answer_key: Optional[Dict[str, Any]] = None,
 ) -> tuple[str, float]:
     """Retrieve question-specific instructions and maximum marks from ExtractedQuestion."""
     if not question_obj:
@@ -64,12 +95,25 @@ def get_sub_question_prompt_and_marks(
     # Match question header e.g. "1. Read...", "2. Read...", "7. Answer...", "A.", "B."
     clean_num = re.sub(r'\(.*?\)', '', q_no).strip()
     if clean_num:
-        # The next numbered question or the end of the paper ends the snippet (the last question used to
-        # fall through to its bare name because the end-of-text branch required a newline first)
-        pattern = re.compile(rf'(?:^|\n)\s*{re.escape(clean_num)}\.?\s+(.*?)(?=\n\s*[0-9]{{1,2}}\.|\Z)', re.DOTALL)
+        # Stop at the next numbered question, a new "Read the text/passage/poem/extract..." header, a Part/Section header, or EOF.
+        stop_boundary = (
+            r"(?="
+            r"\n\s*[0-9]{1,2}\."
+            r"|\n\s*Read\s+(?:the\s+)?(?:following\s+)?(?:text|passage|poem|extract)\b"
+            r"|\n\s*(?:Part|Section)\s*[-–—]?\s*[A-Z]\b\s*:"
+            r"|\Z"
+            r")"
+        )
+        pattern = re.compile(rf'(?:^|\n)\s*{re.escape(clean_num)}\.?\s+(.*?){stop_boundary}', re.DOTALL | re.I)
         match = pattern.search(full_text)
         if match:
             snippet = _CLASS_TEST_LINE_RE.sub("", match.group(1)).strip()
+            snippet = _TRAILING_PAGE_MARKER_RE.sub("", snippet).strip()
+            resolved_key = answer_key
+            if resolved_key is None and getattr(question_obj, "question_id", None):
+                resolved_key = load_answer_key(question_obj.question_id)
+            if resolved_key:
+                snippet = _strip_foreign_passages(snippet, canonicalize_question_key(clean_num), resolved_key)
             # If question has subpart e.g. 1(A), 1(B), 1(C)
             sub_part_match = re.search(r'\(([A-Za-z0-9]+)\)', q_no)
             if sub_part_match:
@@ -114,7 +158,11 @@ class Stage4Evaluator:
         """Call the model and parse JSON; one retry with a strict reminder. Returns (parsed_or_None, raw)."""
         raw = ""
         for attempt in range(attempts):
-            p = prompt if attempt == 0 else prompt + "\n\nREMINDER: Output ONLY the JSON object described above. No prose, no markdown."
+            p = (
+                prompt
+                if attempt == 0
+                else prompt + '\n\nREMINDER: Output ONLY valid JSON. Escape any double quotes inside strings as \\" and any backslashes as \\\\.'
+            )
             try:
                 raw = self.engine.generate_text(
                     prompt=p, system_prompt=system_prompt, temperature=temperature, top_p=top_p,
@@ -166,7 +214,26 @@ class Stage4Evaluator:
         base = dict(q_no=ans.q_no, q_name=ans.q_name or f"Question {ans.q_no}", page_numbers=ans.page_numbers,
                     max_marks=max_mark, task_mode={"A": "A_ITEM", "B": "B_POINT", "C": "C_BAND"}[mode], task_type=spec.task_type,
                     key_source=("answer_key" if key_entry else "none"), student_writing=ans.answer_text)
-        if parsed is None:
+        return self._score_parsed_mode_item(
+            parsed=parsed, raw=raw, spec=spec, key_entry=key_entry, base=base,
+            answer_text=ans.answer_text, source_text=source_text, errors=ans.errors or [],
+        )
+
+    def _score_parsed_mode_item(
+        self,
+        parsed: Optional[Dict[str, Any]],
+        raw: str,
+        spec,
+        key_entry: Dict[str, Any],
+        base: Dict[str, Any],
+        answer_text: str,
+        source_text: str,
+        errors: List[Dict[str, Any]],
+    ) -> QuestionEvaluationItem:
+        """Score a single parsed Mode A/B/C JSON payload into a QuestionEvaluationItem."""
+        mode = spec.mode
+        max_mark = float(base["max_marks"])
+        if parsed is None or not isinstance(parsed, dict):
             return QuestionEvaluationItem(awarded_marks=0.0, scoring_status="unscored",
                                           examiner_feedback="Model output could not be parsed; question left unscored.",
                                           scoring_notes=[f"raw: {raw[:200]}"], **base)
@@ -176,7 +243,7 @@ class Stage4Evaluator:
             elif mode == "B":
                 sr = score_mode_b(parsed, spec, key_entry)
             else:
-                sr = score_mode_c(parsed, spec, ans.answer_text, source_text)
+                sr = score_mode_c(parsed, spec, answer_text, source_text)
         except Exception as ex:
             return QuestionEvaluationItem(awarded_marks=0.0, scoring_status="unscored",
                                           examiner_feedback=f"Scoring failed: {ex}", scoring_notes=[f"raw: {raw[:200]}"], **base)
@@ -187,7 +254,7 @@ class Stage4Evaluator:
         # Additive language deductions apply to point-scored short answers only: item-scored (A) answers are
         # objective, and band-scored (C) compositions already judge language in their language criterion.
         if mode == "B":
-            pen_breakdown = self.penalty_calculator.calculate_question_penalties(ans.errors or [], spec.task_type, max_mark)
+            pen_breakdown = self.penalty_calculator.calculate_question_penalties(errors, spec.task_type, max_mark)
         else:
             from src.pipeline.penalty_calculator import PenaltyBreakdown
             pen_breakdown = PenaltyBreakdown(cap_reason=("objective item-scored question" if mode == "A"
@@ -203,7 +270,7 @@ class Stage4Evaluator:
             feedback = f"{n_ok}/{len(sr.items)} items fully correct."
 
         # Silent Zero Anomaly Guard: flag attempted compositions with substantial word count receiving 0.0
-        word_cnt = len(ans.answer_text.split()) if ans.answer_text else 0
+        word_cnt = len(answer_text.split()) if answer_text else 0
         scoring_status = "scored"
         if mode == "C" and awarded == 0.0 and word_cnt >= 25:
             sr.notes.append(f"[STAGE4_AUDIT_ANOMALY] Attempted Mode C composition with {word_cnt} words received 0.0 marks")
@@ -311,7 +378,9 @@ class Stage4Evaluator:
         answered: set = set()
         missing_qs: List[str] = []
         for idx, ans in enumerate(answers, 1):
-            q_prompt_text, q_max_marks = get_sub_question_prompt_and_marks(ans.q_no, question_obj)
+            q_prompt_text, q_max_marks = get_sub_question_prompt_and_marks(
+                ans.q_no, question_obj, answer_key=(answer_key if rubric_driven else None)
+            )
             q_canon = canonicalize_question_key(ans.q_no)
             answered.add(q_canon)
             spec = specs.get(q_canon) if rubric_driven else None
@@ -596,6 +665,211 @@ class Stage4Evaluator:
             actionable_recommendations=recommendations
         )
 
+    def _run_mode_based_monolithic(
+        self,
+        verified_transcript: str,
+        stage3_errors: Stage3ErrorResult,
+        rubric_data: Dict[str, Any],
+        thematic_context: Optional[str],
+        question_text: Optional[str],
+        question_id: Optional[str],
+        question_obj: Optional[ExtractedQuestion],
+        ground_truth_marks: Optional[Dict[str, float]],
+        temperature: float,
+        top_p: float,
+        max_new_tokens: int,
+        thinking_mode: bool,
+        generation_max_time: Optional[float],
+    ) -> Stage4EvaluationResult:
+        """Single-pass monolithic evaluation for mode-based NCTB English rubrics (Modes A/B/C)."""
+        resolved_qid = question_id or (question_obj.question_id if question_obj else None) or rubric_data.get("paper_id")
+        specs = load_rubric_specs(rubric_data, calibration_gates=self.calibration_gates)
+        class_tests = class_test_questions(question_obj)
+        excluded_qs = set(class_tests.keys()) | {q for q, sp in specs.items() if (sp.task_type or "").lower() == "class_test"}
+        active_specs = {q: sp for q, sp in specs.items() if q not in excluded_qs}
+
+        answer_key = load_answer_key(resolved_qid, self.answer_keys_dir)
+        self._question_id = resolved_qid
+        self._answer_key = answer_key
+        self.penalty_calculator = PenaltyCalculator(resolve_penalty_config_path(resolved_qid or "SE_10_Q1"))
+
+        if question_obj and question_obj.total_marks:
+            total_paper_max = float(question_obj.total_marks) - sum(class_tests.values())
+        else:
+            total_paper_max = sum(float(sp.max_mark) for sp in active_specs.values())
+
+        q_text = question_text or (question_obj.question_text if question_obj else None)
+        error_dict = stage3_errors.model_dump()
+        prompt = build_stage4_prompt(
+            verified_transcript=verified_transcript,
+            error_list=error_dict,
+            rubric_data=rubric_data,
+            thematic_context=thematic_context,
+            question_text=q_text,
+            question_id=resolved_qid,
+            answer_key=answer_key,
+            calibration_gates=self.calibration_gates,
+            excluded_questions=excluded_qs,
+        )
+
+        mono_max_tokens = max(max_new_tokens, 4096)
+        parsed_data, raw = self._generate_json(
+            prompt, STAGE4_SYSTEM_PROMPT, temperature, top_p, mono_max_tokens, thinking_mode, generation_max_time, attempts=2
+        )
+
+        # Normalize question_evaluations whether returned as a dict keyed by q_no or a list of dicts
+        raw_q_evals = (parsed_data or {}).get("question_evaluations")
+        q_map: Dict[str, Dict[str, Any]] = {}
+        if isinstance(raw_q_evals, dict):
+            for k, v in raw_q_evals.items():
+                if isinstance(v, dict):
+                    q_map[canonicalize_question_key(str(k))] = v
+        elif isinstance(raw_q_evals, list):
+            for v in raw_q_evals:
+                if isinstance(v, dict):
+                    qk = v.get("q_no") or v.get("question_no") or v.get("question")
+                    if qk is not None:
+                        q_map[canonicalize_question_key(str(qk))] = v
+
+        gt_canon = {
+            canonicalize_question_key(str(k)): float(v)
+            for k, v in (ground_truth_marks or {}).items()
+            if str(k).lower() not in ("total_marks", "total", "tot", "total_score")
+        }
+        all_errors = [e.model_dump() for e in (stage3_errors.errors or [])]
+
+        question_evaluations: List[QuestionEvaluationItem] = []
+        total_awarded = 0.0
+        total_raw_content = 0.0
+        total_linguistic_deductions = 0.0
+        deltas: List[float] = []
+        deltas_incl: List[float] = []
+        missing_qs: List[str] = []
+
+        for q_canon, spec in active_specs.items():
+            _, key_entry = key_for_question(answer_key, q_canon)
+            max_mark = float(spec.max_mark)
+            if question_obj:
+                _, paper_max = get_sub_question_prompt_and_marks(q_canon, question_obj, answer_key=answer_key)
+                if paper_max > 0:
+                    max_mark = paper_max
+            spec.max_mark = max_mark
+            base = dict(
+                q_no=q_canon,
+                q_name=f"Question {q_canon} ({spec.task_type})",
+                page_numbers=[],
+                max_marks=max_mark,
+                task_mode={"A": "A_ITEM", "B": "B_POINT", "C": "C_BAND"}[spec.mode],
+                task_type=spec.task_type,
+                key_source=("answer_key" if key_entry else "none"),
+                student_writing=None,
+            )
+
+            q_entry = q_map.get(q_canon)
+            if parsed_data is None or not q_map:
+                qe = QuestionEvaluationItem(
+                    awarded_marks=0.0,
+                    scoring_status="unscored",
+                    examiner_feedback="Model output could not be parsed; question left unscored.",
+                    scoring_notes=[f"raw: {raw[:200]}"],
+                    **base,
+                )
+            elif q_entry is None:
+                qe = QuestionEvaluationItem(
+                    awarded_marks=0.0,
+                    scoring_status="unscored",
+                    examiner_feedback=f"Question {q_canon} missing from monolithic model output.",
+                    scoring_notes=[f"raw: {raw[:200]}"],
+                    **base,
+                )
+            elif q_entry.get("attempted") is False:
+                qe = QuestionEvaluationItem(
+                    awarded_marks=0.0,
+                    scoring_status="missing_no_segment",
+                    examiner_feedback="Question marked as unattempted in monolithic evaluation. 0 marks awarded.",
+                    **base,
+                )
+                missing_qs.append(q_canon)
+            else:
+                q_errs = [e for e in all_errors if canonicalize_question_key(str(e.get("question_no") or "")) == q_canon]
+                ans_excerpt = str(q_entry.get("student_answer") or verified_transcript or "")
+                base["student_writing"] = ans_excerpt if q_entry.get("student_answer") else None
+                src_txt = ""
+                if (spec.task_type or "").lower() in ("summary", "theme"):
+                    src_txt = key_source_text(answer_key, q_canon) or (
+                        source_text_for_question(q_canon, q_text or "", resolved_qid) if q_text else ""
+                    )
+                qe = self._score_parsed_mode_item(
+                    parsed=q_entry,
+                    raw=json.dumps(q_entry, ensure_ascii=False),
+                    spec=spec,
+                    key_entry=key_entry,
+                    base=base,
+                    answer_text=ans_excerpt,
+                    source_text=src_txt,
+                    errors=q_errs,
+                )
+
+            gt_val = gt_canon.get(q_canon)
+            if gt_val is not None:
+                qe.human_ground_truth = gt_val
+                qe.delta = round(abs(qe.awarded_marks - gt_val), 2)
+                deltas_incl.append(qe.delta)
+                if qe.scoring_status == "scored":
+                    deltas.append(qe.delta)
+
+            question_evaluations.append(qe)
+            total_awarded += qe.awarded_marks
+            total_raw_content += qe.content_raw_score
+            total_linguistic_deductions += qe.linguistic_penalty
+
+        unscored_qs = [qe.q_no for qe in question_evaluations if qe.scoring_status == "unscored"]
+        final_score = max(0.0, min(total_paper_max, round(total_awarded, 2)))
+        percentage = round((final_score / total_paper_max) * 100.0, 2) if total_paper_max > 0 else 0.0
+        mae_vs_human = round(sum(deltas) / len(deltas), 2) if deltas else None
+        mae_incl = round(sum(deltas_incl) / len(deltas_incl), 2) if deltas_incl else None
+
+        criteria_scores = [
+            CriterionScore(
+                criterion_id=f"q_{qe.q_no}",
+                criterion_name=qe.q_name or f"Question {qe.q_no}",
+                max_marks=qe.max_marks,
+                awarded_marks=qe.awarded_marks,
+                justification=qe.examiner_feedback,
+                strengths=qe.strengths,
+                weaknesses=qe.weaknesses,
+            )
+            for qe in question_evaluations
+        ]
+
+        return Stage4EvaluationResult(
+            subject=(parsed_data or {}).get("subject", rubric_data.get("subject", "English")),
+            question_type=rubric_data.get("class_level", rubric_data.get("question_type", "Comprehensive Exam")),
+            question_id=resolved_qid or (parsed_data or {}).get("question_id"),
+            question_text=q_text,
+            eval_mode="monolithic",
+            criteria_scores=criteria_scores,
+            question_evaluations=question_evaluations,
+            content_raw_score=round(total_raw_content, 2),
+            linguistic_penalty=round(total_linguistic_deductions, 2),
+            final_score=final_score,
+            total_max_marks=round(total_paper_max, 2),
+            percentage=percentage,
+            mae_vs_human=mae_vs_human,
+            mae_including_missing=mae_incl,
+            scored_with_gt=len(deltas),
+            missing_questions=missing_qs,
+            unscored_questions=unscored_qs,
+            rubric_driven=True,
+            overall_feedback=(parsed_data or {}).get("overall_feedback") or (
+                f"Monolithic mode-based evaluation completed across {len(question_evaluations)} questions "
+                f"({len(question_evaluations) - len(missing_qs) - len(unscored_qs)} scored, {len(missing_qs)} missing, {len(unscored_qs)} unscored)."
+            ),
+            actionable_recommendations=(parsed_data or {}).get("actionable_recommendations") or [
+                "Review sub-questions with significant score deductions."
+            ],
+        )
+
     def run(
         self,
         verified_transcript: str,
@@ -608,9 +882,28 @@ class Stage4Evaluator:
         top_p: float = 0.1,
         max_new_tokens: int = 3072,
         thinking_mode: bool = False,
-        generation_max_time: Optional[float] = None
+        generation_max_time: Optional[float] = None,
+        question_obj: Optional[ExtractedQuestion] = None,
+        ground_truth_marks: Optional[Dict[str, float]] = None,
     ) -> Stage4EvaluationResult:
-        """Legacy Monolithic Single-Pass Evaluator (Preserved for Thesis Baseline Ablation)."""
+        """Monolithic Single-Pass Evaluator (mode-based for NCTB English rubrics, legacy criteria-based otherwise)."""
+        if rubric_is_mode_based(rubric_data):
+            return self._run_mode_based_monolithic(
+                verified_transcript=verified_transcript,
+                stage3_errors=stage3_errors,
+                rubric_data=rubric_data,
+                thematic_context=thematic_context,
+                question_text=question_text,
+                question_id=question_id,
+                question_obj=question_obj,
+                ground_truth_marks=ground_truth_marks,
+                temperature=temperature,
+                top_p=top_p,
+                max_new_tokens=max_new_tokens,
+                thinking_mode=thinking_mode,
+                generation_max_time=generation_max_time,
+            )
+
         error_dict = stage3_errors.model_dump()
         prompt = build_stage4_prompt(
             verified_transcript=verified_transcript,
@@ -621,17 +914,9 @@ class Stage4Evaluator:
             question_id=question_id
         )
 
-        response = self.engine.generate_text(
-            prompt=prompt,
-            system_prompt=STAGE4_SYSTEM_PROMPT,
-            temperature=temperature,
-            top_p=top_p,
-            max_new_tokens=max_new_tokens,
-            thinking_mode=thinking_mode,
-            max_time=generation_max_time
+        parsed_data, response = self._generate_json(
+            prompt, STAGE4_SYSTEM_PROMPT, temperature, top_p, max_new_tokens, thinking_mode, generation_max_time, attempts=2
         )
-
-        parsed_data = _extract_json_from_text(response)
         total_max_marks = float(rubric_data.get("total_marks", 10.0))
 
         if parsed_data and "criteria_scores" in parsed_data:

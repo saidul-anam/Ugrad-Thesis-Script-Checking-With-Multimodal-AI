@@ -332,3 +332,113 @@ def test_calibration_gates_apply_only_when_switched_on():
     assert not any("error_density_gating" in r for r in off["10"].general_rules)
     assert any("error_density_gating" in r for r in on["10"].general_rules)
     assert "off_topic" in off["5"].hard_caps            # task-requirement caps are not gates
+
+
+def test_no_cross_question_passage_leaks():
+    from src.pipeline.stage4_evaluator import get_sub_question_prompt_and_marks
+    from src.utils.question_utils import load_question_for_script
+
+    q8 = load_question_for_script("SE_08_Q1", "english")
+    q4_prompt, _ = get_sub_question_prompt_and_marks("4", q8)
+    assert "Lord Byron" not in q4_prompt
+    assert "Read the text and answer the questions 5" not in q4_prompt
+
+    # Audit every sub-question of SE_06_Q1, SE_07_Q1, SE_08_Q1, SE_10_Q1 for cross-question leaks
+    forbidden_markers = {
+        ("SE_06_Q1", "2"): ["Rajendra", "Ravi"],
+        ("SE_06_Q1", "4"): ["Raju is a student", "Raju believes"],
+        ("SE_07_Q1", "2"): ["annual cultural programme", "echoed with cheers"],
+        ("SE_07_Q1", "4"): ["Apollo 11", "Neil Armstrong"],
+        ("SE_08_Q1", "2"): ["Nakshi Kantha"],
+        ("SE_08_Q1", "4"): ["Lord Byron", "Byron Brigade"],
+        ("SE_10_Q1", "3"): ["Poisoning by arsenic", "Arsenicosis"],
+    }
+    for qid in ("SE_06_Q1", "SE_07_Q1", "SE_08_Q1", "SE_10_Q1"):
+        q = load_question_for_script(qid, "english")
+        for sq in q.sub_questions:
+            qno = str(sq.get("q_no") or "")
+            txt, _ = get_sub_question_prompt_and_marks(qno, q)
+            assert "Part-B" not in txt, f"{qid} Q{qno} leaked Part-B header"
+            for marker in forbidden_markers.get((qid, qno), []):
+                assert marker not in txt, f"{qid} Q{qno} leaked {marker!r}"
+
+
+def test_monolithic_mode_based_rubrics_all_classes_and_retry():
+    from src.core.schemas import Stage3ErrorResult
+    from src.utils.question_utils import load_question_for_script
+
+    papers = [
+        ("SE_06_Q1", "configs/rubrics/english_class6.yaml", 90.0, 13),
+        ("SE_07_Q1", "configs/rubrics/english_class7.yaml", 90.0, 13),
+        ("SE_08_Q1", "configs/rubrics/english_class8.yaml", 90.0, 13),
+        ("SE_10_Q1", "configs/rubrics/english_class10_ssc.yaml", 100.0, 11),
+    ]
+    engine = MockGemmaEngine()
+    ev = Stage4Evaluator(engine)
+    for qid, rubric_path, expected_max, expected_n in papers:
+        rubric = yaml.safe_load(open(rubric_path, "r", encoding="utf-8"))
+        q_obj = load_question_for_script(qid, "english")
+        res = ev.run(
+            verified_transcript="Ans to Q1 a. iii. Ans to Q2 ...",
+            stage3_errors=Stage3ErrorResult(),
+            rubric_data=rubric,
+            question_text=q_obj.question_text,
+            question_id=qid,
+            question_obj=q_obj,
+            ground_truth_marks={"1": 3.0},
+        )
+        assert res.eval_mode == "monolithic"
+        assert res.total_max_marks == expected_max
+        assert len(res.question_evaluations) == expected_n
+        assert res.unscored_questions == []
+        assert res.scored_with_gt == 1
+        assert all(qe.q_no != "14" for qe in res.question_evaluations)
+
+    # Verify retry recovers when first monolithic response is unparseable
+    class FlakyEngine(MockGemmaEngine):
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+
+        def generate_text(self, prompt, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return "not valid json at all"
+            return super().generate_text(prompt, **kwargs)
+
+    flaky = FlakyEngine()
+    ev_retry = Stage4Evaluator(flaky)
+    rubric8 = yaml.safe_load(open("configs/rubrics/english_class8.yaml", "r", encoding="utf-8"))
+    q8 = load_question_for_script("SE_08_Q1", "english")
+    res_retry = ev_retry.run(
+        verified_transcript="Ans to Q1 a. iii.",
+        stage3_errors=Stage3ErrorResult(),
+        rubric_data=rubric8,
+        question_id="SE_08_Q1",
+        question_obj=q8,
+        max_new_tokens=1024,
+    )
+    assert flaky.calls == 2
+    assert res_retry.total_max_marks == 90.0
+    assert res_retry.unscored_questions == []
+    assert len(res_retry.question_evaluations) == 13
+
+
+def test_table_completion_general_matching_variants():
+    from src.pipeline.stage4_modes import _matches_accepted
+
+    # Order-independent lists, omitted 'and', diacritic folding, OCR slips, circled labels, full sentences
+    assert _matches_accepted("Math . Bangla and English", ["bangla, english, and math"], "Table_Completion")
+    assert _matches_accepted("He dd well in Bāngla, English and mathematics subject.", ["bangla, english, mathematics"], "Table_Completion")
+    assert _matches_accepted("③ 8 in Bangla, 9 in English and 10 in Mathemalices out of 10.", ["8 in bangla, 9 in english, and 10 in mathematics"], "Table_Completion")
+    assert _matches_accepted("⑤ 6 in ICT, Science and Religion", ["6"], "Table_Completion")
+    assert _matches_accepted("i) Raju reads in class 6.", ["class 6"], "Table_Completion")
+    assert _matches_accepted("(i) 6 Six.", ["six", "6"], "Table_Completion")
+
+    # Guard against partial lists and contradicting numbers
+    assert not _matches_accepted("Bangla, Mathematics", ["bangla, english, mathematics"], "Table_Completion")
+    assert not _matches_accepted("8 marks each", ["6"], "Table_Completion")
+    assert not _matches_accepted("ii) 8 in Bangla, 9 in English and 10 in Mathematics.", ["bangla, english, mathematics"], "Table_Completion")
+
+
+

@@ -164,6 +164,53 @@ class MockGemmaEngine(BaseVLMEngine):
             self._update_mock_usage(prompt, resp)
             return resp
 
+        # Stage 4 Mode-Based Monolithic Evaluation Simulation (dynamic across any rubric's question blocks)
+        if "mode-based monolithic evaluation" in prompt_lower:
+            import re as _re
+            q_evals = {}
+            for m in _re.finditer(r"### Question ([^\s\[]+) \[Mode ([ABC]) \| ([^|\]]+)", prompt):
+                q_no, mode_char = m.group(1).strip(), m.group(2).strip()
+                if mode_char == "A":
+                    block_tail = prompt[m.end():m.end() + 600]
+                    if "rearrangement" in block_tail.lower():
+                        q_evals[q_no] = {"student_sequence": ["c", "h", "a", "e", "d", "g", "f", "b"]}
+                    else:
+                        q_evals[q_no] = {"items": [{"item_label": l, "candidate_answer": "iii"} for l in "abcde"]}
+                elif mode_char == "B":
+                    q_evals[q_no] = {
+                        "items": [
+                            {"item_label": l, "candidate_answer": "mock", "rationale": "mock", "marks_awarded": 1.5}
+                            for l in "abcde"
+                        ]
+                    }
+                else:
+                    q_evals[q_no] = {
+                        "raw_subscores": {
+                            "context_content_data": 2.5,
+                            "organization_cohesion": 2.0,
+                            "structure_format_brevity": 2.0,
+                            "language_mechanics": 1.5,
+                            "originality_comparisons_paraphrase": 1.5,
+                        },
+                        "criteria_reasoning": {
+                            "context_content_data": {"marks": 2.5, "justification": "mock", "evidence": "mock"}
+                        },
+                        "strengths": ["relevant content"],
+                        "weaknesses": ["minor errors"],
+                        "examiner_reasoning": "Mock monolithic mode C judgement.",
+                        "structural_audit": {"attempted": True, "off_topic": False},
+                        "student_answer": "Mock student composition response with enough words to pass checks.",
+                    }
+            resp = json.dumps({
+                "subject": "English",
+                "question_id": "MOCK",
+                "question_evaluations": q_evals,
+                "overall_feedback": "Mock mode-based monolithic evaluation completed.",
+                "actionable_recommendations": ["Review deducted items."],
+            }, ensure_ascii=False, indent=2)
+            self._update_mock_usage(prompt, resp)
+            return resp
+
         # Stage 4 Monolithic Rubric Evaluation Simulation
         if "stage 4 rubric" in prompt_lower or "rubric-based evaluation" in prompt_lower or "evaluation rubric:" in prompt_lower:
             resp = json.dumps({

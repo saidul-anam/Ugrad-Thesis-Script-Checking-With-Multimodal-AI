@@ -80,8 +80,7 @@ class LocalAPIEngine(BaseVLMEngine):
             "max_tokens": max_tokens,
         }
         if self.exact_inputs:
-            # GemmaCudaEngine never sets enable_thinking, so its template default (false) applies
-            payload["chat_template_kwargs"] = {"enable_thinking": False}
+            payload["chat_template_kwargs"] = {"enable_thinking": bool(thinking_mode)}
         elif not thinking_mode:
             payload["reasoning_effort"] = "none"
         return payload
@@ -242,6 +241,13 @@ class LocalAPIEngine(BaseVLMEngine):
             raise RuntimeError(f"[LocalAPIEngine] Multimodal API request failed: {e}")
         for _, usage_rec in results:
             self.last_usage = usage_rec
+        if results:
+            self.__dict__["_last_usage"] = {
+                "prompt_tokens": sum(int(u.get("prompt_tokens", 0) or 0) for _, u in results),
+                "completion_tokens": sum(int(u.get("completion_tokens", 0) or 0) for _, u in results),
+                "total_tokens": sum(int(u.get("total_tokens", 0) or 0) for _, u in results),
+                "context_window": self.context_window,
+            }
         return [content for content, _ in results]
 
     def get_engine_info(self) -> Dict[str, Any]:

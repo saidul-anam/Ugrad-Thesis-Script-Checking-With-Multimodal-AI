@@ -735,10 +735,10 @@ class EvidenceArbitrationGate:
                     confirmed.append(err)
                 continue
             verdicts = {r.verdict for r in recs}
-            if GENUINE in verdicts or UNCERTAIN in verdicts:
+            if GENUINE in verdicts:
                 confirmed.append(err)
                 continue
-            # all pairs AMBIGUITY -> drop the deduction
+            # all pairs AMBIGUITY or UNCERTAIN -> drop the deduction (never penalise on doubt)
             for r in recs:
                 is_strike_suspect = (r.candidate.error_type == "strikethrough_suspect")
                 if r.verdict == AMBIGUITY:

@@ -59,6 +59,8 @@ def load_rows(labels_csv: str, extracted_dir: Optional[str]) -> List[Dict[str, A
                 if sid not in signal_cache:
                     signal_cache[sid] = {}
                     p = Path(extracted_dir) / sid / "stage3b_arbitration.json"
+                    if not p.exists():
+                        p = next(Path(extracted_dir).rglob(f"{sid}/stage3b_arbitration.json"), p)
                     if p.exists():
                         for rec in json.load(open(p, "r", encoding="utf-8")).get("records", []):
                             e = rec["evidence"]

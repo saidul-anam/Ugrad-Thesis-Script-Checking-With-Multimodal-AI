@@ -329,3 +329,203 @@ def test_toggle_teacher_marks():
         assert len(res_enabled.teacher_marks) > 0
 
 
+def test_single_segment_script_runs_per_question_stage3(monkeypatch):
+    """A 1-segment script must not fall into the unsegmented fallback."""
+    from src.core.schemas import AlignedAnswerItem, LinguisticErrorItem, Stage3ErrorResult
+    import src.pipeline.orchestrator as orch_mod
+
+    img = Image.new("RGB", (200, 200), color=(255, 255, 255))
+    ImageDraw.Draw(img).text((10, 10), "Single segment test", fill=(0, 0, 0))
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        img_path = os.path.join(tmpdir, "SE_06_Q1_single.png")
+        img.save(img_path)
+
+        cfg = PipelineConfig()
+        cfg.pipeline.output_dir = os.path.join(tmpdir, "outputs")
+        cfg.arbitration.mode = "off"
+        engine = MockGemmaEngine(model_id=cfg.model.model_id)
+        pipeline = ScriptCheckingPipeline(engine=engine, config=cfg)
+
+        # Case 1: 1-segment long Mode C answer (>350 words) runs chunking, ans.errors, and question_no
+        long_sentence = "The rickshaw puller works hard every day in the busy city streets. "
+        long_text = (long_sentence * 32).strip()  # ~384 words (> 350)
+        assert len(long_text.split()) > 350
+
+        monkeypatch.setattr(
+            orch_mod,
+            "segment_script_into_questions",
+            lambda *args, **kwargs: [
+                AlignedAnswerItem(
+                    q_no="12",
+                    q_name="Paragraph",
+                    answer_text=long_text,
+                    word_count=len(long_text.split()),
+                    page_numbers=[1],
+                )
+            ],
+        )
+
+        stage3_calls = []
+
+        def fake_stage3_run(**kwargs):
+            stage3_calls.append(kwargs["verified_transcript"])
+            idx = len(stage3_calls)
+            err = LinguisticErrorItem(
+                error_type="spelling",
+                erroneous_text=f"wrk{idx}",
+                suggested_correction="work",
+                context_sentence=long_sentence.strip(),
+                explanation="test spelling error",
+            )
+            return Stage3ErrorResult(
+                errors=[err],
+                spelling_error_count=1,
+                total_error_count=1,
+            )
+
+        monkeypatch.setattr(pipeline.stage3, "run", fake_stage3_run)
+        monkeypatch.setattr(
+            "src.utils.linguistic_sanitizer.verify_and_filter_stage3_errors",
+            lambda errors, **kwargs: errors,
+        )
+
+        res_long = pipeline.extract_script(
+            input_source=img_path,
+            script_id="SE_06_Q1_0099",
+            force_extract=True,
+            extract_teacher_marks=False,
+            question_input="outputs/questions/english/SE_06_Q1.json",
+        )
+        assert len(stage3_calls) >= 2
+        assert len(res_long.metadata["aligned_answers"]) == 1
+        assert len(res_long.metadata["aligned_answers"][0]["errors"]) == len(stage3_calls)
+        assert len(res_long.stage3_errors.errors) == len(stage3_calls)
+        assert all(e.question_no == "12" for e in res_long.stage3_errors.errors)
+
+        # Case 2: 1-segment Mode A answer skips Stage 3 completely
+        stage3_calls.clear()
+        monkeypatch.setattr(
+            orch_mod,
+            "segment_script_into_questions",
+            lambda *args, **kwargs: [
+                AlignedAnswerItem(
+                    q_no="1",
+                    q_name="MCQ",
+                    answer_text="a. i. respect b. ii. honest c. iii. nation",
+                    word_count=9,
+                    page_numbers=[1],
+                )
+            ],
+        )
+
+        res_mode_a = pipeline.extract_script(
+            input_source=img_path,
+            script_id="SE_06_Q1_0098",
+            force_extract=True,
+            extract_teacher_marks=False,
+            question_input="outputs/questions/english/SE_06_Q1.json",
+        )
+        assert stage3_calls == []
+        assert res_mode_a.metadata["aligned_answers"][0]["errors"] == []
+        assert res_mode_a.stage3_errors.total_error_count == 0
+
+
+def test_stage2_and_stage2b_transcripts_preserved_and_scored(monkeypatch):
+    """Stage 2-only and Stage 2b-reconciled transcripts stay separate in checkpoints and transcription scoring."""
+    import json
+    import subprocess
+    import sys
+    from src.pipeline.line_reconciler import ReconcileDecision, ReconcileResult
+
+    img = Image.new("RGB", (200, 200), color=(255, 255, 255))
+    ImageDraw.Draw(img).text((10, 10), "Stage 2 vs 2b test", fill=(0, 0, 0))
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        img_path = os.path.join(tmpdir, "s2_2b_script.png")
+        img.save(img_path)
+
+        cfg = PipelineConfig()
+        cfg.pipeline.output_dir = os.path.join(tmpdir, "extracted")
+        cfg.pipeline.line_reconciliation = True
+        cfg.arbitration.mode = "off"
+        engine = MockGemmaEngine(model_id=cfg.model.model_id)
+        pipeline = ScriptCheckingPipeline(engine=engine, config=cfg)
+
+        def fake_reconcile(image, page_text, page_no=1, **kwargs):
+            return ReconcileResult(
+                transcript=page_text + " [reconciled_by_2b]",
+                line_boxes=[[0, 0, 100, 20]],
+                line_reads=[page_text],
+                decisions=[
+                    ReconcileDecision(
+                        line_index=0,
+                        current=page_text,
+                        alternative=page_text + " [reconciled_by_2b]",
+                        votes=[1, 1],
+                        accepted=True,
+                    )
+                ],
+                model_calls=3,
+            )
+
+        monkeypatch.setattr(pipeline.line_reconciler, "run", fake_reconcile)
+
+        res = pipeline.extract_script(
+            input_source=img_path,
+            script_id="S2_TEST_0001",
+            force_extract=True,
+            extract_teacher_marks=False,
+        )
+
+        ckpt_path = os.path.join(cfg.pipeline.output_dir, "S2_TEST_0001", "checkpoints", "page_1.json")
+        rec_path = os.path.join(cfg.pipeline.output_dir, "S2_TEST_0001", "checkpoints", "page_1.reconcile.json")
+        with open(ckpt_path, "r", encoding="utf-8") as f:
+            ckpt = json.load(f)
+        with open(rec_path, "r", encoding="utf-8") as f:
+            rec = json.load(f)
+
+        s2 = ckpt["stage2_verification"]
+        assert s2["stage2_only_transcript"] == rec["before"]
+        assert s2["stage2b_reconciled_transcript"] == rec["after"]
+        assert s2["verified_transcript"] == rec["after"]
+        assert s2["stage2_only_transcript"] != s2["stage2b_reconciled_transcript"]
+        assert res.stage2_verification.stage2_only_transcript == rec["before"]
+
+        # Verify scripts/evaluate_transcription.py prints separate rows for stage1, stage1+2, stage1+2+2b
+        gt_dir = os.path.join(tmpdir, "gt", "S2_TEST_0001")
+        os.makedirs(gt_dir, exist_ok=True)
+        with open(os.path.join(gt_dir, "page_1.txt"), "w", encoding="utf-8") as f:
+            f.write(rec["after"])
+        with open(os.path.join(gt_dir, "page_1.meta.json"), "w", encoding="utf-8") as f:
+            json.dump({"status": "CORRECTED"}, f)
+
+        bench_out = os.path.join(tmpdir, "bench")
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "scripts/evaluate_transcription.py",
+                "--lang", "english",
+                "--gt-dir", os.path.join(tmpdir, "gt"),
+                "--extracted-dir", cfg.pipeline.output_dir,
+                "--out-dir", bench_out,
+                "--tag", "s2_2b_test",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "stage1" in proc.stdout
+        assert "stage1+2" in proc.stdout
+        assert "stage1+2+2b" in proc.stdout
+
+        md_files = [fn for fn in os.listdir(bench_out) if fn.endswith(".md")]
+        assert len(md_files) == 1
+        md_text = open(os.path.join(bench_out, md_files[0]), "r", encoding="utf-8").read()
+        assert "| stage1 |" in md_text
+        assert "| stage1+2 |" in md_text
+        assert "| stage1+2+2b |" in md_text
+
+
+
+

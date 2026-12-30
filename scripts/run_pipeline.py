@@ -138,7 +138,7 @@ def main():
     for img_path in image_paths:
         try:
             report = pipeline.evaluate_script(
-                image_input=img_path,
+                input_source=img_path,
                 thinking_mode=cfg.decoding.thinking_mode,
                 force_extract=getattr(args, "force_extract", False)
             )

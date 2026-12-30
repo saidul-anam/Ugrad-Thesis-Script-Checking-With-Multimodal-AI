@@ -89,12 +89,44 @@ def main() -> None:
             reference = open(txt, "r", encoding="utf-8").read()
             data = json.load(open(ckpt, "r", encoding="utf-8"))
             raw = (data.get("stage1_transcription") or {}).get("raw_transcript") or ""
-            verified = (data.get("stage2_verification") or {}).get("verified_transcript") or ""
+            s2_data = data.get("stage2_verification") or {}
+            verified = s2_data.get("verified_transcript") or ""
+
+            reconcile_path = ckpt.with_name(f"page_{n}.reconcile.json")
+            reconcile_data = None
+            if (s2_data.get("stage2_only_transcript") is None or s2_data.get("stage2b_reconciled_transcript") is None) and reconcile_path.exists():
+                try:
+                    reconcile_data = json.load(open(reconcile_path, "r", encoding="utf-8"))
+                except Exception:
+                    reconcile_data = None
+
+            if s2_data.get("stage2_only_transcript") is not None:
+                stage2_only = s2_data["stage2_only_transcript"]
+            elif reconcile_data and reconcile_data.get("before") is not None:
+                stage2_only = reconcile_data["before"]
+            else:
+                stage2_only = verified
+
+            if s2_data.get("stage2b_reconciled_transcript") is not None:
+                stage2b_text = s2_data["stage2b_reconciled_transcript"]
+            elif reconcile_data and reconcile_data.get("after") is not None:
+                stage2b_text = reconcile_data["after"]
+            else:
+                stage2b_text = verified
+
             s1 = score_transcription(reference, raw, lexicon)
-            s2 = score_transcription(reference, verified, lexicon)
-            rows.append({"script_id": script_id, "page_no": n, "stage1": s1.as_dict(), "stage1+2": s2.as_dict()})
-            print(f"  [{script_id}] page {n:>2}: CER s1={s1.cer:.3f} s1+2={s2.cer:.3f} | WER s1={s1.wer:.3f} s1+2={s2.wer:.3f} "
-                  f"| silent-corr s1={s1.silent_correction_rate} s1+2={s2.silent_correction_rate}")
+            s2 = score_transcription(reference, stage2_only, lexicon)
+            s2b = score_transcription(reference, stage2b_text, lexicon)
+            rows.append({
+                "script_id": script_id,
+                "page_no": n,
+                "stage1": s1.as_dict(),
+                "stage1+2": s2.as_dict(),
+                "stage1+2+2b": s2b.as_dict(),
+            })
+            print(f"  [{script_id}] page {n:>2}: CER s1={s1.cer:.3f} s1+2={s2.cer:.3f} s1+2+2b={s2b.cer:.3f} | "
+                  f"WER s1={s1.wer:.3f} s1+2={s2.wer:.3f} s1+2+2b={s2b.wer:.3f} "
+                  f"| silent-corr s1={s1.silent_correction_rate} s1+2={s2.silent_correction_rate} s1+2+2b={s2b.silent_correction_rate}")
 
     if not rows:
         print(f"No scorable pages (drafts skipped: {skipped_drafts}). Mark corrected pages by changing 'status' in page_<n>.meta.json "
@@ -102,7 +134,7 @@ def main() -> None:
         sys.exit(1)
 
     summary = {}
-    for stage in ("stage1", "stage1+2"):
+    for stage in ("stage1", "stage1+2", "stage1+2+2b"):
         cer_micro = sum(r[stage]["cer"] * r[stage]["ref_chars"] for r in rows) / max(1, sum(r[stage]["ref_chars"] for r in rows))
         wer_micro = sum(r[stage]["wer"] * r[stage]["ref_words"] for r in rows) / max(1, sum(r[stage]["ref_words"] for r in rows))
         nonwords = sum(r[stage]["student_nonwords"] for r in rows)
@@ -131,10 +163,13 @@ def main() -> None:
     for stage, s in summary.items():
         md.append(f"| {stage} | {s['cer_macro']:.4f} | {s['cer_micro']:.4f} | {s['wer_macro']:.4f} | {s['wer_micro']:.4f} | "
                   f"{s['student_nonwords']} | {s['nonwords_preserved']} | {s['silent_correction_rate']} |")
-    md += ["", "## Per page", "", "| Script | Page | CER s1 | CER s1+2 | WER s1 | WER s1+2 | non-words lost (s1+2) |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    md += ["", "## Per page", "",
+           "| Script | Page | CER s1 | CER s1+2 | CER s1+2+2b | WER s1 | WER s1+2 | WER s1+2+2b | non-words lost (s1+2+2b) |",
+           "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
-        md.append(f"| {r['script_id']} | {r['page_no']} | {r['stage1']['cer']:.3f} | {r['stage1+2']['cer']:.3f} | "
-                  f"{r['stage1']['wer']:.3f} | {r['stage1+2']['wer']:.3f} | {', '.join(r['stage1+2']['nonwords_lost'][:8])} |")
+        md.append(f"| {r['script_id']} | {r['page_no']} | {r['stage1']['cer']:.3f} | {r['stage1+2']['cer']:.3f} | {r['stage1+2+2b']['cer']:.3f} | "
+                  f"{r['stage1']['wer']:.3f} | {r['stage1+2']['wer']:.3f} | {r['stage1+2+2b']['wer']:.3f} | "
+                  f"{', '.join(r['stage1+2+2b']['nonwords_lost'][:8])} |")
     with open(str(base) + ".md", "w", encoding="utf-8") as f:
         f.write("\n".join(md) + "\n")
 

@@ -649,12 +649,16 @@ class ScriptCheckingPipeline:
                 ctx2 = self.engine.format_last_usage()
                 print(f"[Extraction] [2/3] Stage 2 Verified -> {stage2_result.total_corrections_count} patches applied {ctx2}")
 
+            if stage2_result.stage2_only_transcript is None:
+                stage2_result.stage2_only_transcript = stage2_result.verified_transcript
+
             # ---------------------------------------------------------
             # STAGE 2b: Line reconciliation (independent line-crop reads + forced choice)
             # ---------------------------------------------------------
             if getattr(pipe_cfg, "line_reconciliation", False) and not skip_stage2:
                 pt.begin("stage2b")
                 page_text = stage2_result.verified_transcript or stage1_result.raw_transcript
+                stage2_result.stage2_only_transcript = page_text
                 rec = self.line_reconciler.run(
                     stage1_input_img,
                     page_text,
@@ -665,6 +669,7 @@ class ScriptCheckingPipeline:
                 n_acc = sum(d.accepted for d in rec.decisions)
                 print(f"[Extraction] [2b/3] Line Reconciliation (Page {page_no}): {len(rec.line_reads)} line reads, "
                       f"{len(rec.decisions)} disagreements checked, {n_acc} adopted ({rec.model_calls} model calls)")
+                stage2_result.stage2b_reconciled_transcript = rec.transcript
                 stage2_result.verified_transcript = rec.transcript
                 try:
                     with open(os.path.join(checkpoint_dir, f"page_{page_no}.reconcile.json"), "w", encoding="utf-8") as f:
@@ -837,8 +842,30 @@ class ScriptCheckingPipeline:
                 detected_script=page_results[0].stage1_transcription.detected_script
             )
 
+            combined_s2_only = (
+                "\n\n--- Page Break ---\n\n".join(
+                    (p.stage2_verification.stage2_only_transcript
+                     if p.stage2_verification.stage2_only_transcript is not None
+                     else p.stage2_verification.verified_transcript)
+                    for p in page_results
+                )
+                if any(p.stage2_verification.stage2_only_transcript is not None for p in page_results)
+                else None
+            )
+            combined_s2b = (
+                "\n\n--- Page Break ---\n\n".join(
+                    (p.stage2_verification.stage2b_reconciled_transcript
+                     if p.stage2_verification.stage2b_reconciled_transcript is not None
+                     else p.stage2_verification.verified_transcript)
+                    for p in page_results
+                )
+                if any(p.stage2_verification.stage2b_reconciled_transcript is not None for p in page_results)
+                else None
+            )
             aggregated_stage2 = Stage2VerificationResult(
                 verified_transcript=combined_verified,
+                stage2_only_transcript=combined_s2_only,
+                stage2b_reconciled_transcript=combined_s2b,
                 silent_corrections_fixed=combined_diffs,
                 total_corrections_count=len(combined_diffs),
                 verification_notes="; ".join(p.stage2_verification.verification_notes for p in page_results if p.stage2_verification.verification_notes)
@@ -1011,7 +1038,7 @@ class ScriptCheckingPipeline:
                 print(f"[Extraction] Note: rubric modes unavailable ({ex}); Stage 3 runs on every answer.")
 
         # Run Stage 3 targeted per question
-        if aligned_answers and len(aligned_answers) > 1:
+        if aligned_answers:
             skipped_item_scored = [a.q_no for a in aligned_answers if canonicalize_question_key(a.q_no) in item_scored_qs]
             if skipped_item_scored:
                 print(f"[Extraction] [3/3] Stage 3/3b skipped for item-scored answers: {', '.join(skipped_item_scored)}")
@@ -1567,7 +1594,9 @@ class ScriptCheckingPipeline:
                 top_p=decoding.top_p,
                 max_new_tokens=stage4_max_tokens,
                 thinking_mode=active_thinking,
-                generation_max_time=stage4_timeout_sec
+                generation_max_time=stage4_timeout_sec,
+                question_obj=question_obj,
+                ground_truth_marks=gt_dict,
             )
 
         qid = question_obj.question_id if question_obj else script_id

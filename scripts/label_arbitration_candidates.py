@@ -93,7 +93,7 @@ def main() -> None:
 
     new_rows: Dict[str, Dict[str, Any]] = {}
     per_script_counts: Dict[str, int] = {}
-    for arb_file in sorted(ext_dir.glob("*/stage3b_arbitration.json")):
+    for arb_file in sorted(ext_dir.rglob("stage3b_arbitration.json")):
         script_id = arb_file.parent.name
         data = json.load(open(arb_file, "r", encoding="utf-8"))
         recs = data.get("records", [])

@@ -160,3 +160,65 @@ def test_gate_clears_strikethrough_suspect_on_crop():
     assert rec.ambiguity_score >= 0.85
     assert any("Optical strikethrough" in note for note in rec.evidence.notes)
 
+
+def test_arbitrate_clears_uncertain_without_penalizing():
+    """UNCERTAIN verdicts must be dropped from confirmed deductions and logged in cleared."""
+    errors = [
+        LinguisticErrorItem(
+            error_type="spelling",
+            erroneous_text="worrk",
+            suggested_correction="work",
+            context_sentence="students worrk hard",
+            explanation="",
+        ),
+        LinguisticErrorItem(
+            error_type="spelling",
+            erroneous_text="blarg",
+            suggested_correction="black",
+            context_sentence="a blarg cat",
+            explanation="",
+        ),
+    ]
+    with tempfile.TemporaryDirectory() as d:
+        gate = EvidenceArbitrationGate(
+            engine=MockGemmaEngine(),
+            cfg=ArbitrationConfig(),
+            script_id="uncertain_test",
+            output_dir=d,
+            page_images=[(1, Image.new("RGB", (100, 100)), "p1.png")],
+            page_transcripts={1: "students worrk hard\na blarg cat"},
+            clean_image_fn=None,
+            full_transcript="students worrk hard a blarg cat",
+            lexicon={"students", "work", "hard", "a", "black", "cat"},
+        )
+
+        def fake_score(cand: ArbitrationCandidate):
+            from src.core.schemas import ArbitrationEvidence, ArbitrationRecord
+            if cand.candidate_token == "worrk":
+                return ArbitrationRecord(
+                    candidate=cand,
+                    evidence=ArbitrationEvidence(notes=["inconclusive crop"]),
+                    ambiguity_score=0.5,
+                    verdict="UNCERTAIN",
+                )
+            return ArbitrationRecord(
+                candidate=cand,
+                evidence=ArbitrationEvidence(notes=["clear misspelling"]),
+                ambiguity_score=0.1,
+                verdict="GENUINE_ERROR",
+            )
+
+        gate._score_candidate = fake_score
+        confirmed, cleared, records = gate.arbitrate(errors, q_no="2")
+
+        assert len(records) == 2
+        assert [e.erroneous_text for e in confirmed] == ["blarg"]
+        assert len(cleared) == 1
+        assert cleared[0]["candidate"] == "worrk"
+        assert cleared[0]["verdict"] == "UNCERTAIN"
+        assert cleared[0]["normalize"] is False
+        res = gate.finalize()
+        assert len(res.uncertain) == 1
+        assert len(res.cleared) == 1
+
+

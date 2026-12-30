@@ -88,6 +88,11 @@ def interactive_wizard(args):
         console.print("\n[bold green]   Question Paper:[/bold green]")
         for i, name in enumerate(names, 1):
             console.print(f"   [[bold cyan]{i}[/bold cyan]] {name} ({folders[name]} scripts) [yellow]-> {os.path.join(args.pdf_dir, name)}[/yellow]")
+        paper_choice = Prompt.ask(
+            "[bold green]   Select Question Paper[/bold green]",
+            choices=[str(i) for i in range(1, len(names) + 1)],
+            default="1",
+        )
         chosen_paper = names[int(paper_choice) - 1]
         args.pdf_dir = os.path.join(args.pdf_dir, chosen_paper)
     if args.output_dir in [None, "outputs/extracted", "outputs/extracted/bangla", "outputs/extracted/english"]:

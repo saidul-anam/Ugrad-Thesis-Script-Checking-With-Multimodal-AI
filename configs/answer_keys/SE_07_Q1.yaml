@@ -151,3 +151,16 @@ source_texts:
   "7": |
     Apollo 11 was an American space expedition to the Moon that began on July 16, 1969. The spacecraft was launched from Florida, USA, carrying three astronauts: Neil Armstrong, Edwin Aldrin, and Michael Collins. The world watched the mission with excitement.
     After traveling for several days, the lunar module touched down on the Moon on July 20, 1969. Neil Armstrong was the first person to walk on the Moon's surface, followed by Edwin Aldrin, while Michael Collins stayed in the command module in lunar orbit. The astronauts took photographs, collected rock and soil samples, and planted the American flag. They returned safely to Earth on July 24, 1969. The mission was hailed all over the world. It proved that human courage, science, and teamwork can achieve interplanetary exploration.
+
+passages:
+  - questions: ["1", "2"]
+    text: |
+      Joynul and Nazma live in a small village. Joynul is a carpenter. He makes chairs, tables, pira (low wooden stool) and other furniture for the villagers. He also does some small repair work for them. But Joynul does not find work every day. He lives from hand to mouth. He faces financial difficulties because his income is irregular.
+      Nazma does all the household work from morning to night throughout the day. She works hard to take care of her family. Nazma contributes to her children's early education by sitting with them and teaching them Bangla and English alphabets and numbers.
+  - questions: ["3", "4"]
+    text: |
+      The students of the school arranged a cultural program. They prepared songs, recitations, and short plays to show their talents. Everyone took part with great enthusiasm. The audience cheered loudly and enjoyed the show. The hall echoed with cheers and applause.
+  - questions: ["5", "6", "7"]
+    text: |
+      Apollo 11 was an American space expedition to the Moon that began on July 16, 1969. The spacecraft was launched from Florida, USA, carrying three astronauts: Neil Armstrong, Edwin Aldrin, and Michael Collins. The world watched the mission with excitement.
+      After traveling for several days, the lunar module touched down on the Moon on July 20, 1969. Neil Armstrong was the first person to walk on the Moon's surface, followed by Edwin Aldrin, while Michael Collins stayed in the command module in lunar orbit. The astronauts took photographs, collected rock and soil samples, and planted the American flag. They returned safely to Earth on July 24, 1969. The mission was hailed all over the world. It proved that human courage, science, and teamwork can achieve interplanetary exploration.

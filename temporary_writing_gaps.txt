@@ -1,0 +1,1804 @@
+WRITING QUESTIONS WHERE THE AI AND THE TEACHER DISAGREE MOST (temporary file)
+==============================================================================================================
+Grades: outputs/final/review/english (final grades of 2026-11-04, code 913e01f; Gemini text for classes 6/7/8,
+hand-checked + Opus text for class 10). Scripts: DEV split only (configs/splits/eval_split.csv); test
+scripts are left out. Only writing questions (Mode C, band-scored) that were scored normally.
+Gap = AI mark minus teacher mark. Teachers are NOT the reference for writing: a gap is a disagreement,
+not necessarily an AI error. The expert check decides who is right.
+The teacher marks have no reasons; the AI's reasons are what Stage 4 wrote when it graded.
+
+NOTES (checked while making this file)
+--------------------------------------------------------------------------------------------------------------
+a) Class 10 Q10/Q11 (max 15 each): on dev the teachers gave 4 to 8.5 (median 7.5 and 7), never more than 8.5.
+   The AI used 1 to 14.5. The teacher totals add up to 100 with these questions at 15, so the teachers did
+   mark out of 15. Most of the class-10 gap is that the teachers never use the top of the scale; the strong
+   writers (0018, 0002, 0021, 0031) are AI-higher on both Q10 and Q11. The expert decides which scale is right.
+b) The AI is told "No confirmed linguistic errors." for EVERY writing answer in all final grade sets. Stage 3
+   (error finding) was skipped on purpose on 2026-10-17 so the grade sets differ only in the text, and the
+   prompt then states "none" instead of "not checked". The AI mostly ignores it (language marks are spread
+   out), but in 4 class-10 dev answers it repeated "no confirmed errors". Example: case [1] below got 4/4 for
+   language despite "It also increase", "homeworks", "improve better concentration".
+c) SE_10_Q1_0020 (AI-lower cases [1] and [5]): the student wrote the dialogue under "Q No. 10" and the story
+   under "Q No. 11". The teacher marked each piece as the task it is (5 and 7); the AI marked each against the
+   wrong question (1, and 2 after the off-topic cap). That is a filing problem, not a writing judgement, and
+   whether swapped labels earn credit is a decision for the team.
+
+1. PER QUESTION (dev)
+--------------------------------------------------------------------------------------------------------------
+Paper       Q  Task          Max   n    MAE   Bias  AI higher  AI lower  Same
+SE_10_Q1   11  Dialogue       15  23   3.39  +2.96         22         1     0
+SE_10_Q1   10  Story          15  21   2.93  +2.26         19         2     0
+SE_07_Q1   12  Paragraph      10  24   1.48  -1.31          2        21     1
+SE_08_Q1    7  Summary        10  24   1.33  -0.75          5        15     4
+SE_07_Q1   13  Dialogue       10  24   1.21  -1.12          2        19     3
+SE_06_Q1   12  Paragraph      10  15   1.10  -0.17          3        10     2
+SE_06_Q1   11  Story          10  15   1.00  +0.33          8         5     2
+SE_07_Q1   11  Story          10  23   0.98  -0.80          4        18     1
+SE_10_Q1    5  Summary        10  22   0.93  -0.80          3        14     5
+SE_08_Q1   13  Dialogue        6  22   0.84  -0.75          1        15     6
+SE_06_Q1    7  Summary         5  14   0.79  +0.21          9         4     1
+SE_08_Q1   12  Paragraph       7  23   0.78  +0.04          8         7     8
+SE_06_Q1   13  Dialogue       10  14   0.71  +0.00          6         6     2
+SE_08_Q1   11  Story           7  24   0.71  -0.12         10        11     3
+SE_07_Q1    7  Summary         5  23   0.39  -0.30          2         8    13
+(sorted by MAE; Bias > 0 means the AI gives more than the teacher)
+
+2. AI HIGHER THAN THE TEACHER: the 15 biggest gaps (dev)
+==============================================================================================================
+[1] SE_10_Q1_0018  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 14.5  |  teacher 8.5  |  gap +6  |  AI band: Band 1 Excellent
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 5.0 / 5
+          why: The student comprehensively covers multiple benefits of early rising, including mental clarity,
+              physical health, academic performance, and discipline.
+          evidence: "early rising allows me to start my day with a cool brain... keep you fit as well... helps
+              in studies, too."
+      - organization_cohesion: 4.0 / 4
+          why: The dialogue flows logically from a casual greeting to a detailed discussion and concludes with
+              a clear resolution and farewell.
+          evidence: "I need to wake up early from now on. / Myself : Sure! Oh, I forgot to mention..."
+      - language_mechanics: 4.0 / 4
+          why: The text is highly fluent with no confirmed linguistic errors, maintaining consistent tense and
+              appropriate register for a peer-to-peer conversation.
+          evidence: "An early riser has time for physical exercise, he breathes fresh morning air and eats on
+              time."
+      - originality_comparisons_paraphrase: 1.5 / 2
+          why: The student uses a good range of vocabulary (e.g., 'ultimate success', 'productive') and
+              creates a natural contrast between the two characters' habits.
+          evidence: "I often wake up late and feel confused the whole morning. / Myself : I get enough time to
+              organize and plan my duties accordingly."
+    AI examiner reasoning: The student provides a thorough and linguistically accurate response that exceeds
+        the basic requirements of the prompt. The dialogue is engaging and logically sequenced, showing a high
+        level of proficiency for the SSC standard.
+    Strengths: Comprehensive coverage of the topic / Natural conversational flow / Excellent grammatical
+        accuracy
+    Weaknesses: Slightly repetitive phrasing regarding the 'cool brain' concept
+    Student's answer (the text the AI graded):
+      | Ans to the Q. no. 11
+      | Here is a dialogue between myself and Afifa on the
+      | benefits of early rising:
+      | Myself : Morning , Afifa! How are you doing?
+      | Afifa : Good Morning, Sumona. I'm doing great. How
+      | do you come to school so early everyday?
+      | Don't you feel sleepy at all ?
+      | Myself : Not really. I'm used to waking up early every
+      | day. It helps me a lot.
+      | Afifa : Oh, I often wake up late and reach school
+      | after the fixed time. How does it help you?
+      | Myself : For example, early rising allows me to start
+      | my day with a cool brain.
+      | Afifa : A cool brain? What do you mean by that?
+      | Myself : An early riser gets morning hours early. It
+      | helps me to keep my brain calm and stress-free.
+      | Afifa : I often wake up late and feel confused the
+      | whole morning.
+      | 
+      | Myself : I get enough time to organize and plan my
+      | duties accordingly.
+      | Afifa : I always rush in to complete my homeworks
+      | and daily tasks.
+      | Myself : I get enough time to accomplish my duties,
+      | unlike you. Moreover, early rising can keep
+      | you fit as well.
+      | Affifa : How ?
+      | Myself : An early riser has time for physical exercise,
+      | he breathes fresh morning air and eats on
+      | time. These help him possess a good health.
+      | Afifa : That's interesting. Anything else?
+      | Myself : Of course, it helps in studies, too.
+      | Afifa : Studies as well !
+      | Myself : Yes. When you get up early, your brain
+      | stays cool and works better. This helps you
+      | improve better concentration.
+      | Afifa : I easily lose concentration in my classes.
+      | Myself : An early riser can make better academic
+      | 
+      | result. It also increase your creativity and
+      | attention.
+      | Afifa : That's what I lack most.
+      | Myself : You can think different way. So your thinking
+      | abilities develop. You get more productive throughout
+      | the day.
+      | Afifa : I need to wake up early from now on.
+      | Myself : Sure! Oh, I forgot to mention the most crucial
+      | part / benefit of early rising.
+      | Afifa : What is it?
+      | Myself : It helps you do better time management and
+      | keeps you disciplined.
+      | Afifa : I get it. So you believe it leads to ultimate success?
+      | Myself : Correct! When you are disciplined, success natu-
+      | -rally follows.
+      | Afifa : Early rising sure is very beneficial!
+      | Myself : You can start by sleeping early today.
+      | Afifa : I surely will. Thanks for the discussion.
+      | Myself : Welcome and Good luck!
+
+[2] SE_10_Q1_0018  Q10 Story Writing (Story, max 15)
+    AI 13.5  |  teacher 8  |  gap +5.5  |  AI band: Band 1 Excellent
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 5.0 / 5
+          why: The student provides a comprehensive narrative arc with clear conflict, escalating
+              consequences, and a resolution that ties back to the prompt.
+          evidence: "The king no longer could overlook the matter... he decided that he would bring greenery
+              back to the island."
+      - organization_cohesion: 3.5 / 4
+          why: The story flows logically from cause to effect, though some transitions between the sandstorm
+              and cyclone are slightly abrupt.
+          evidence: "No sooner had the sandstorm ended, another cyclone took over the island"
+      - language_mechanics: 3.0 / 4
+          why: The student uses sophisticated idioms and vocabulary, but there are noticeable errors in
+              subject-verb agreement and tense consistency.
+          evidence: "what decision he makes are the right ones; animals who depends on grass"
+      - originality_comparisons_paraphrase: 2.0 / 2
+          why: The student demonstrates high originality by introducing specific ecological consequences
+              (sandstorms, temperature rise) rather than a generic 'sad ending'.
+          evidence: "The part of island that had turned to a desert already, started to increase the
+              temparature."
+    AI examiner reasoning: The student exhibits a high level of creativity and narrative depth, moving beyond
+        a simple plot to explore ecological themes. While the vocabulary is impressive, the marks for
+        mechanics are tempered by recurring grammatical slips in agreement and tense.
+    Strengths: Strong narrative development and imaginative plot progression / Effective use of advanced
+        idiomatic expressions
+    Weaknesses: Inconsistent subject-verb agreement / Occasional awkward phrasing in complex sentences
+    Student's answer (the text the AI graded):
+      | Ans. to the Q.no.10
+      | A Kingdom without Greenery
+      | Once there lived a king in an island. There
+      | were green trees everywhere in the island. The
+      | king decided to build a magnificent palace in
+      | the island. So he ordered his men to cut down
+      | all the trees. Some opposed the king's idea, but
+      | he did not pay any heed to them. In the island,
+      | many native residents dwelt in. They tried to
+      | reach out to the king, but the king, just like
+      | before, neglected them. The king was ambitious
+      | and had a great opinion of himself. So he believed
+      | that what decision he makes are the right ones
+      | and the rest are wrong. None of the knights and
+      | residents wanted to lose their head, so they
+      | decided to carry out his orders. Soon the men
+      | cut all the trees of the island. Many of them,
+      | 
+      | even the king, noticed that the flora and fauna
+      | were losing its beauty. The birds had no trees
+      | where they will make their nests. So the birds
+      | flew at the far distance of the other side of the
+      | sea. The animals who depends on grass and tree,
+      | could not find any food. Gradually they started
+      | to die. There was a beautiful fall at the island.
+      | But to the king's great disappointment, this very
+      | natural phenomenon dried up soon after cutting the
+      | trees. Facing such harsh effects, the king yet
+      | refused to give up. He turned a blind eye to those.
+      | The island still had a few portion left before it
+      | turned to a havoc. The king ordered them to cut
+      | the rest down as well, but a catastrophe took
+      | place. The part of island that had turned to a
+      | desert already, started to increase the
+      | temparature. A sandstorm took place. Many of the
+      | king's men died to the sandstorm, due to the lack
+      | 
+      | of trees and oxygen. No sooner had the sandstorm
+      | ended, another cyclone took over the island because
+      | of increasing temperature and winds coming from
+      | different direction. This time their condition beggar
+      | description. The king no longer could overlook the
+      | matter. He had taken much damage already to
+      | the kingdom. He realized that he was living in a
+      | fool's paradise. Then he decided that he would
+      | bring greenery back to the island. Because he
+      | realized the importance of greenery the hard way.
+      | This time his men carried out his orders of
+      | planting trees willingly. Soon the island earned
+      | her greenery, her greatest treasure back to her.
+      | And the king lived with kingdom happily ever after.
+
+[3] SE_10_Q1_0002  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 13.5  |  teacher 8.5  |  gap +5  |  AI band: Band 1 Excellent
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 5.0 / 5
+          why: The student comprehensively covers the benefits of early rising, including mental clarity,
+              physical health, and time management.
+          evidence: "fitness of body , calmness of mind and happy life !"
+      - organization_cohesion: 3.5 / 4
+          why: The dialogue flows logically from a casual greeting to a persuasive argument and a resolution,
+              though the transition to 'jogging' is slightly abrupt.
+          evidence: "Let's jogging try our best ."
+      - language_mechanics: 3.0 / 4
+          why: Generally clear communication, but contains several non-standard phrasing and grammatical slips
+              (e.g., 'Let's jogging', 'Small's habits').
+          evidence: "Small's habits build a successful career !"
+      - originality_comparisons_paraphrase: 2.0 / 2
+          why: The student avoids a robotic script by adding stage directions and integrating a well-known
+              proverb naturally into the conversation.
+          evidence: "(waving) Hi! I got up early in the morning"
+    AI examiner reasoning: The student demonstrates a high level of fluency and a strong ability to develop a
+        persuasive dialogue with a clear resolution. While there are minor mechanical errors in the final few
+        lines, the overall quality of the content and the natural flow of the conversation are impressive for
+        the grade level.
+    Strengths: Strong narrative development and character interaction / Effective use of stage directions to
+        add realism / Comprehensive coverage of the topic
+    Weaknesses: Occasional awkward phrasing and grammatical errors in the concluding lines / Non-standard use
+        of 'Myself' as a speaker label
+    Student's answer (the text the AI graded):
+      | Ans. to the ques. no-11
+      | This is a dialogue between I (Sumona) and
+      | my friend, Afifa about the benefits of early
+      | rising.
+      | Afifa : Hi sumona! You look so fresh today.
+      | Myself : (waving) Hi! I got up early in the morning
+      | and it made significant changes.
+      | Afifa : You always prioritize early rising, why?
+      | Myself : Because it helps me feel fresh and lively.
+      | Afifa : what attracts you the most about it?
+      | Myself : The calmness – a fresh start before the
+      | world gets noisy.
+      | Afifa : Does it help in your studies?
+      | Myself: (smiling) Yeah! No notifications, no
+      | phone calls, only the chirping sound
+      | of birds, the best time to study.
+      | Afifa: Don't you feel tired later?
+      | 
+      | Myself : Never ! In fact it helps me grow physically
+      | and mentally .
+      | Afifa : Oh ! I often feel rushed and tired .
+      | Myself : That's time's debt. You should have a
+      | morning routine .
+      | Afifa : Do you have one ?
+      | Myself : Yeah. Nothing difficult. Prayer, light
+      | excercise, making todo list and then I
+      | start to study .
+      | Afifa : (Amazed) seriously ? Isn't it
+      | hard to maintain? .
+      | Myself : At first , yes . But once you build
+      | this habit , it will inspire you everyday.
+      | Afifa : What motivates you the most ?
+      | Myself : The real reseilts - fitness of body ,
+      | calmness of mind and happy life !
+      | Afifa : But I am unable to wake up early.
+      | 
+      | Myself : Do you have late night routines?
+      | Afifa : Actually, yes. I think I work best
+      | at night.
+      | Myself : I don't think it's totally correct.
+      | Scientifically, morning routines helps
+      | us to manage our time properly
+      | and our brain works best
+      | after proper sleep .
+      | Afifa : Sounds amazing! Then, what should
+      | I do ?
+      | Myself : I think, at first you should sleep
+      | early .
+      | Afifa : Like the poem, right ?
+      | Myself : (Laughing) Yeah, you got the point.
+      | Early to bed and early to rise
+      | makes a man healthy wealthy and
+      | wise !
+      | Afifa : You've inspired me greatly !
+      | 
+      | Myself : Anytime , my friend !
+      | Afifa : I'll try wake up early in the morning
+      | tomorrow , no more excuses .
+      | Myself : That's great ! Small's habits build a
+      | successful career !
+      | Afifa : Yeah . I would love to feel the tranquility
+      | and liveliness of the morning .
+      | Myself : This decision has kept you one step
+      | forward than others .
+      | Afifa : Thanks , my friend ! I feel optimistic
+      | after discussing it with you .
+      | Myself : That's my pleasure . Let's jogging
+      | try our best .
+      | Afifa : . catch you later ! Have a nice day .
+      | Myself : You too , Good bye ! (wavering)
+
+[4] SE_10_Q1_0021  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 13  |  teacher 8  |  gap +5  |  AI band: Band 1 Excellent
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.5 / 5
+          why: The dialogue comprehensively covers multiple benefits of early rising (mental clarity,
+              productivity, exercise) and reaches a logical conclusion.
+          evidence: "it helps me to start the day with a cool and fresh brain."
+      - organization_cohesion: 3.5 / 4
+          why: The flow is logical and conversational, though some transitions between benefits feel slightly
+              abrupt/list-like.
+          evidence: "Afif : Does it have any effect on our memory ? Sumon : Yes, it helps me to think
+              logically."
+      - language_mechanics: 4.0 / 4
+          why: The text is remarkably clean with no confirmed linguistic errors, maintaining consistent tense
+              and punctuation.
+          evidence: "I get enough time to do all my duties properly."
+      - originality_comparisons_paraphrase: 1.0 / 2
+          why: The content is accurate but follows a very standard, predictable dialogue template common in
+              textbooks.
+          evidence: "You've convinced me. I'll start waking up early from tomorrow."
+    AI examiner reasoning: The student demonstrates high linguistic competence with near-flawless mechanics
+        and a clear understanding of the prompt. However, the dialogue is somewhat formulaic and lacks the
+        creative depth required for the highest originality marks.
+    Strengths: Excellent grammatical accuracy / Clear and logical progression of ideas
+    Weaknesses: Lack of narrative depth or unique character voice / Predictable dialogue structure
+    Student's answer (the text the AI graded):
+      | Ans. to the ques. no. 11
+      | Here is a dialogue between Sumon and
+      | Afif about the benefits of early rising.
+      | Sumon : Good morning, Afif!
+      | Afif : Good morning, Sumon! You look very
+      | fresh today.
+      | Sumon : I woke up early. That's why.
+      | Afif : Really! Does waking up early make
+      | such a difference?
+      | Sumon : Yes, it helps me to start the day
+      | with a cool and fresh brain.
+      | Afif : Wow! What else do you gain from it?
+      | Sumon : I get enough time to do all my duties
+      | properly.
+      | Afif : But I often feel rushed in the morning
+      | 
+      | Sumon : That never happens to me because early
+      | rising gives me peace.
+      | Afif : Is the morning really that calm ?
+      | Sumon : Yes, it help me think clearly.
+      | Afif : Do you exercise in the morning ?
+      | Sumon : Absolutely, the morning exercise becomes
+      | easier and the prayer also .
+      | Afif : Moreover, it helps us to stay organized
+      | and focused.
+      | Sumon : That's why I become productive everyday
+      | Afif : Does it have any effect on our memory ?
+      | Sumon : Yes, it helps me to think logically.
+      | Afif : I wish I could be that productive,
+      | Sumon : You can be if you start waking up early.
+      | Afif : Do you think it leads to success ?
+      | 
+      | Sumon : Yes, early rising helps ] us to reach
+      | ultimate success.
+      | Afif : You've convinced me. I'll start waking
+      | up early from tomorrow.
+      | Sumon : All the best! You will see the changes
+      | very soon. Bye!
+      | Afif : Good bye!
+
+[5] SE_10_Q1_0031  Q10 Story Writing (Story, max 15)
+    AI 13  |  teacher 8  |  gap +5  |  AI band: Band 1 Excellent
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 5.0 / 5
+          why: The student provides a comprehensive resolution with a clear conflict, a protagonist (Luna),
+              and a logical conclusion that ties back to the prompt.
+          evidence: "Luna explained that the decision of the king will eventually throw the kingdom in a
+              serious famine."
+      - organization_cohesion: 3.5 / 4
+          why: The narrative flow is logical and sequential, though some transitions between the ecological
+              warnings and the actual plot action are slightly abrupt.
+          evidence: "By listening her speech people of that kingdom realised the severity of the situation.
+              They decided to teach the king a lesson."
+      - language_mechanics: 2.5 / 4
+          why: There are frequent errors in tense consistency, article usage, and word choice (e.g., 'dessert'
+              instead of 'desert'), though meaning remains clear.
+          evidence: "the island will eventually turn into a dessert... the animal will suffer and die out of
+              hunger."
+      - originality_comparisons_paraphrase: 2.0 / 2
+          why: The student introduces an original character and a creative non-violent conflict (food strike)
+              rather than a generic 'fairy godmother' or 'magic' resolution.
+          evidence: "They will stop sending or selling foods and waters to the palace for some time."
+    AI examiner reasoning: The student demonstrates high narrative competence by building a complex plot with
+        a clear moral and resolution. However, the linguistic quality is hampered by recurring errors in
+        grammar and vocabulary that prevent a top score in mechanics.
+    Strengths: Strong plot development and creative conflict resolution / Good integration of thematic
+        elements (environmental awareness)
+    Weaknesses: Frequent grammatical slips in tense and vocabulary (malapropisms) / Inconsistent use of
+        articles and pluralization
+    Student's answer (the text the AI graded):
+      | Ans. to the Q. No. 10
+      | 
+      | Once there lived a king in an island. There were
+      | green trees everywhere. in the island. The
+      | king decided to built a magne
+      | magnificent palace in the island. So he
+      | ordered his men to cut down all
+      | the Some opposed the. king's idea,
+      | but he did not pay a
+      | 1- A king's Lesson
+      | any attention to them. He was
+      | driven by the thoughts of having one
+      | of the greatest palace in entire world.
+      | " What a matten of pride that would be !". He
+      | 
+      | thought. There was a girl named
+      | Luna in the same island. She was
+      | known for her wisdom, Luna
+      | went to the library daily, and
+      | read a lots of books. Througout all
+      | this books, she learned the significance
+      | of trees, importance of nature. When
+      | Luna heard the news, she got extremely
+      | concerned. She
+      | realized what a grave danger,
+      | the king is bringing the kingdom
+      | of for his greed
+      | pride. She made her mind
+      | that she
+      | would solve this problem anyhow. She
+      | gathered her people
+      | 
+      | and told them about the danger about
+      | the situation. She explained that
+      | if the king continues cutting
+      | the trees, the island will eventually
+      | turn into a dessert. The island
+      | will lost its beauty, slowly
+      | there will be shortage of edible
+      | water. As a result the people will not
+      | be able to grow any fruits, vegetables,
+      | rice, wheats. The animal will suffer and
+      | die out of hunger. Besides
+      | that the effects of global warming will
+      | Start to increase day by day. the sea
+      | level will rise and there land will
+      | get destroyed. The level of
+      | 
+      | Oxigen will fall and people will start
+      | to get unknown
+      | diseases. Not only that ,but also
+      | if all the trees got cut down,
+      | there will be no protection for
+      | them during Natural disasters. Eventually
+      | there city, civilization will fall. By
+      | listening her speech people of that
+      | kingdom realised the severity of
+      | the situation. They decided to teach
+      | the king a lesson. Luna gave a
+      | plan. They will stop sending
+      | or selling foods
+      | and waters to the palace for some
+      | time. Everybody followed the plan.
+      | 
+      | At the kind did not
+      | get bother. But slowly when the storage
+      | of food and water started to finish
+      | up, he started getting stressed. One day
+      | the storage got entirely finished. He
+      | was thirsty but there were no water
+      | in the palace. He got hungry but
+      | there were not food. He had money
+      | but not the supply. He called
+      | Luna and other peoples in the palace
+      | and asked, a "why are they
+      | doing this. Luna replied in a cold voice,
+      | "Because thats what you were planning to
+      | do with us". The king sdid not 'understand
+      | 
+      | what was she saying. Luna slowly
+      | explained that the decision of
+      | the king will eventually throw the
+      | kingdom in a serious famine. She
+      | handed the king some books about the
+      | importance of trees, nature and
+      | how to protect them. The king re
+      | all of them. After that, the
+      | king got astonished! He learnt th
+      | value of greenery and forests, and the
+      | consequences of cutting them! From
+      | his Experience of the shortage of
+      | food and water, he felt what an
+      | disaster and pathetic situation that
+      | would be. He felt ashamed and
+      | sorry. He once again gathered the
+      | 
+      | people and apologized to them!
+      | He planted thousands more
+      | trees as an apology! Luna and the
+      | kingdom stayed happy and healthy even
+      | after!
+
+[6] SE_10_Q1_0031  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 12  |  teacher 7.5  |  gap +4.5  |  AI band: Band 1 Excellent
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.5 / 5
+          why: The student covers multiple benefits (physical health, mental relief, time management)
+              comprehensively, though the persona names (Luna/Lona) deviate from the prompt (Sumon/Sumona).
+          evidence: "waking up early is very much beneficial for physical heath... give you more time
+              througout the day"
+      - organization_cohesion: 3.5 / 4
+          why: The dialogue flows logically from curiosity to explanation and finally to a resolution, with a
+              natural conversational pace.
+          evidence: "Friend : Like? Can you give me some examples? Me : Let me explain!"
+      - language_mechanics: 2.5 / 4
+          why: There are frequent spelling errors and grammatical slips (subject-verb agreement) that are
+              typical of a B1 learner but noticeable.
+          evidence: "genuenly curious, energatic to, where does my energy comes from, regulen stress"
+      - originality_comparisons_paraphrase: 1.5 / 2
+          why: The student integrates a well-known proverb to support the argument, showing a good attempt to
+              elevate the discourse beyond simple statements.
+          evidence: ""Early to sleep, early to rise, keeps man healthy wealthy and wise;""
+    AI examiner reasoning: The student demonstrates a strong grasp of the topic and organizes the dialogue
+        effectively with a clear beginning, middle, and end. However, the overall quality is tempered by
+        recurring mechanical errors in spelling and grammar.
+    Strengths: Comprehensive coverage of the topic / Natural conversational flow and structure
+    Weaknesses: Frequent spelling mistakes / Inconsistent use of prompt-provided names
+    Student's answer (the text the AI graded):
+      | Ans to the q. No. 11
+      | Here is a dialogue, between me and my
+      | friends about the benefit of early rising:
+      | Friend : Hey Luna! How do you stay fresh
+      | after all day and do so
+      | much activites? I'm genuenly curious!
+      | Me : Hi Lona! So you are basically wandering
+      | where does my energy comes
+      | from?
+      | Friend : Exactly!
+      | 
+      | me : Well, there is a secret.
+      | Friend : Can you please share with me?
+      | I want to stay energatic to!
+      | me : Of course! The secret is to
+      | wake up ver early in the morning
+      | Friend : What? I though that would be
+      | more tiring and draining.
+      | me : Nope, you are wrong here!
+      | In fact waking up early will
+      | benefit you in various way!
+      | Friend : Like? Can you give me some
+      | examples?
+      | 
+      | Me : Let me explain! At first
+      | waking up early is very much
+      | beneficial for physical heath!
+      | It will keep your body clock healthy
+      | : Really?
+      | Friend
+      | Me : Yes! Not only that but also
+      | the fresh air, and the
+      | quite beauty of morning will
+      | give you relief from
+      | all the regulen stress! You can
+      | breath fresh oxigen and feel
+      | very much alive!
+      | : Wondeful! What else?
+      | Friend
+      | Me : I know right! Also waking up
+      | 
+      | early will build your routine
+      | and give you more time
+      | througout the day! you will
+      | get time for your hobbies,
+      | Studies and everything else.
+      | some light stretch in the
+      | morning could keep you focus
+      | and energatic throughout the
+      | whole day.
+      | Friend : Oh! I heard a proverb that
+      | goes, "Early to sleep, early to
+      | rise, keeps man healthy
+      | wealthy and wise;"
+      | me : I totally agree! You can
+      | try it on your own by the
+      | wayl.
+      | 
+      | Friend : Amazing!
+      | I will definctely try
+      | from Tommorow!
+      | 
+      | Me : Welcome to the world of Early
+      | & risers!
+      | 
+      | : Thank yo so much! I'm so grateful
+      | Friend
+      | 
+      | Me : You are welcome!
+
+[7] SE_08_Q1_0003  Q7 Q7: Summary Writing (Lord Byron) (Summary, max 10)
+    AI 8  |  teacher 4  |  gap +4  |  AI band: Band 1 Excellent
+    Question: 7. Write a summary of the passage in your own words. $10$
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 3.0 / 4
+          why: Captures the essence of his life, literary fame, and philanthropy, but omits his education and
+              early inheritance.
+          evidence: "formed "Byron Brigade" and helped the insurgent Greeks"
+      - organization_cohesion: 2.0 / 3
+          why: The flow is logical and chronological, though the opening sentence is a fragment rather than a
+              full clause.
+          evidence: "From 1807 to 1823 he published a lot and became famous too."
+      - language_mechanics: 2.0 / 2
+          why: The text is clear and free of confirmed linguistic errors, maintaining a consistent register.
+          evidence: "He left England just to never return"
+      - originality_comparisons_paraphrase: 1.0 / 1
+          why: The student successfully paraphrased the dates and events into a concise summary without
+              verbatim lifting.
+          evidence: "who only lived 36 years and achieved a lot in life"
+    AI examiner reasoning: The student demonstrates strong paraphrasing skills and a clear understanding of
+        the text's core narrative. The only minor issues are a slight lack of detail regarding his early life
+        and a structural fragment in the first sentence.
+    Strengths: Effective paraphrasing of dates and life span / Concise synthesis of literary achievements
+    Weaknesses: Opening sentence is grammatically a fragment / Omission of early life/educational background
+    Student's answer (the text the AI graded):
+      | Ans to the Q No.  7
+      | 
+      | Summary
+      | 
+      | An English poet named Lord Byron, who only lived 36 years and achieved a lot in life. He left England just to never return and started his literary journey in Geneva. From 1807 to 1823 he published a lot and became famous too. Later in his life, he formed "Byron Brigade" and helped the insurgent Greeks.
+
+[8] SE_10_Q1_0002  Q10 Story Writing (Story, max 15)
+    AI 12.5  |  teacher 8.5  |  gap +4  |  AI band: Band 1 Excellent
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.5 / 5
+          why: The student develops a complete narrative arc with a clear conflict, emotional stakes, and a
+              resolution that ties back to the prompt's environmental theme.
+          evidence: "The king realized it was for his love to materialistic things . He confessed her guilt
+              and decided to stop cutting trees immediately ."
+      - organization_cohesion: 3.5 / 4
+          why: The story flows logically from the introduction of Cordelia to the climax and conclusion,
+              though some transitions between the nightmare and reality are slightly abrupt.
+          evidence: "Suddenly, she wok up and realized it was a nightmare . The next day, the king came to her
+              daughter"
+      - language_mechanics: 3.0 / 4
+          why: Generally clear communication, but there are frequent errors in tense, word choice, and
+              subject-verb agreement (e.g., 'there had no tree', 'confessed her guilt').
+          evidence: "she did not pay any heed to them... she did not eat anything... face wo fade"
+      - originality_comparisons_paraphrase: 1.5 / 2
+          why: The use of a nightmare sequence to drive the plot and the inclusion of a moral lesson shows
+              good creative effort beyond a basic linear plot.
+          evidence: "Nature, the Mother of Human Civilizati... Nature is the mother of human civilization"
+    AI examiner reasoning: The student demonstrates a high capacity for storytelling and thematic coherence,
+        successfully expanding the prompt into a full narrative. However, the marks are tempered by recurring
+        linguistic slips in grammar and syntax typical of B1 learners.
+    Strengths: Strong narrative development and emotional depth / Effective use of a thematic title and moral
+        conclusion
+    Weaknesses: Inconsistent grammatical accuracy, particularly with verb forms and articles / Occasional
+        awkward phrasing and word choice
+    Student's answer (the text the AI graded):
+      | Ans. to the ques. no.-10
+      | Nature, the Mother of Human Civilizati
+      | Once there lived a king in an island. There we
+      | green trees everywhere in the island. The ki
+      | decided to build a magnificent palace in t
+      | island. So, he ordered his men to cut dow
+      | all the trees. Some opposed the king's ide
+      | but he did not pay any heed to them.
+      | The king had a daughter named Cordelia. Sh
+      | was used to playing with the small creati
+      | of the small forest of the island.
+      | Everyday, she woke up early in the
+      | morning and went near to the forest, with
+      | her friends. There were squirrels, rabbits,
+      | mongooses and little birds.
+      | 
+      | gradually,
+      | she played hide and seek with them. But
+      | day, everything changed. The king's servants
+      | were cutting trees indiscriminately and the
+      | birds and animals were losing their habitants.
+      | One day, when Cordelia went near to the
+      | forest , she found that there had no
+      | tree , no animals and even no birds. She
+      | missed the chirping sounds of birds , the
+      | rustling sound of the leaves, the
+      | little animals and became sad. That day.
+      | she didn not eat anything. Her friends and
+      | maides tried to convince her but she
+      | refused to eat anything. That night,
+      | he heard the whispering sound of some
+      | animals. she heard that a rabbit was
+      | crying because he had no home. and a
+      | 
+      | mongoose was trying to calm him down by
+      | telling that they would soon leave this land
+      | and went somewhere else to live a better
+      | life. Cordelia became frightened and tried
+      | to forestall them. Suddenly, she wok
+      | up and realized it was a nightmare .
+      | 
+      | The next day, the king came to her daughter
+      | after hearing about her starvation. He
+      | noticed that Cordelia was not lively any
+      | more. Her eyes were sleepy and face wo
+      | fade. Her lively smile was missing in the
+      | midst of sadness. He asked so
+      | about the reason of her sadness .
+      | To give vent to her emotion, Cordelia cried
+      | out loud hugging his father and told
+      | 
+      | about her little friend's dissapearence . The
+      | king realized it was for his love to
+      | materialistic things . He confessed
+      | her guilt and decided to stop
+      | cutting trees immediately .
+      | 
+      | The king gathered all his advisons and
+      | asked if they also think so . They advised
+      | his saying , ' Nature is the mother of human
+      | civilization . If we destroy her , we
+      | will be destroyed consequently . ' The king
+      | ordered to stop cutting trees and
+      | commanded to replace the palace in the
+      | capital of the empire . Gradually , the
+      | island regained its natural beauty and
+      | 
+      | Cordelia again started to play with her
+      | friends again.
+      | From this story, we learned that if we destroy
+      | the nature, the nature will be dull and
+      | humans will lose their liveliness
+      | and beaty of their life because nature
+      | nurtures us like a mother.
+
+[9] SE_10_Q1_0021  Q10 Story Writing (Story, max 15)
+    AI 12  |  teacher 8  |  gap +4  |  AI band: Band 1 Excellent
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.5 / 5
+          why: The student provides a comprehensive narrative arc with clear cause-and-effect (deforestation
+              leading to climate issues) and a resolution.
+          evidence: "The environment became hotter and the roads filled with dust... the sea level began to
+              rise"
+      - organization_cohesion: 3.5 / 4
+          why: The story flows logically from the problem to the intervention and finally the resolution,
+              using effective transition markers.
+          evidence: "Firstly... But after some time... At this time... Within a few years"
+      - language_mechanics: 2.5 / 4
+          why: There are several noticeable errors in tense, subject-verb agreement, and spelling that are
+              typical of a B1 learner.
+          evidence: "didn't noticed, began to disapper, two man named, coucious"
+      - originality_comparisons_paraphrase: 1.5 / 2
+          why: The student introduces specific characters (Alex and Stokes) to drive the plot rather than a
+              generic 'some people', showing good initiative.
+          evidence: "two man named Alex and Stokes noticed the changes deeply"
+    AI examiner reasoning: The student demonstrates a strong ability to expand a prompt into a full story with
+        a logical progression and a satisfying conclusion. However, the overall quality is tempered by
+        frequent mechanical errors in grammar and spelling.
+    Strengths: Strong narrative structure with a clear environmental message / Effective use of cause-and-
+        effect sequences
+    Weaknesses: Inconsistent verb tense usage (e.g., 'didn't noticed') / Spelling errors in key vocabulary
+    Student's answer (the text the AI graded):
+      | Ans. to the ques. no. 10
+      | The Trees that Needed Saving
+      | Once there lived a king in an island . There
+      | were green trees everywhere in the island . The
+      | king decided to build a magnificient palace in the
+      | island . So, he ordered his men to cut down all
+      | the trees. Some opposed the king's idea , but he
+      | did not pary heed to them . Firstly , the people
+      | didn't noticed any problem . But after some time,
+      | the birds lost their nests and wild
+      | animals began to disapper . The environment
+      | became hotter and the roads filled with dust .
+      | During the rainy season, flood destroyed the
+      | nearby fields and houses. The farmers
+      | suffered greatly because their fields became
+      | 
+      | weak and dry. The climate was changing
+      | gradually. The sea level began to rise
+      | and the lower lands were in threat
+      | to be swallowed by water. At this time,
+      | two man named Alex and Stokes noticed
+      | the changes deeply. They went to the people
+      | of the island and informed about the need
+      | for saving trees. They also organized commu
+      | awareness programs. After making almost
+      | all the people of island coucious, they toget
+      | went to the king. They admitted to the kin
+      | that how trees can reduce floods and keep
+      | environment balanced. When the king saw
+      | the sufferings of the residents of the isla
+      | he realized the necessity of trees. Then,
+      | he gave up his plan to build his palace.
+      | 
+      | He ordered all the people to plant more and
+      | more saplings. Within a few years, the island
+      | recovered its green appearances, The wind became
+      | cool and floods and sea level began to reduce.
+      | Wildlife appeared in the island: That time,
+      | Alex and Stokes felt very happy to prevent their
+      | own island from being vanished and the king also
+      | lived happily.
+
+[10] SE_06_Q1_0002  Q12 Paragraph Writing ('A Rickshaw-Puller') (Paragraph, max 10)
+    AI 6.5  |  teacher 3  |  gap +3.5  |  AI band: Band 2 Good
+    Question: 12. Write a paragraph in 120 words. "A Rickshaw-Puller"10
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.5 / 3.5
+          why: Covers basic aspects of the subject (living conditions, work, and social status) but lacks
+              descriptive depth.
+          evidence: "He usually lives in a small hut or on slum."
+      - organization_cohesion: 1.5 / 2.5
+          why: Ideas follow a linear progression but the sentences are choppy and lack transitional phrases.
+          evidence: "He works very hard. He pulls rickshaw in roads."
+      - language_mechanics: 2.0 / 2.5
+          why: Generally clear and understandable for Class 6, though there are minor prepositional errors.
+          evidence: "on slum"
+      - originality_comparisons_paraphrase: 0.5 / 1.5
+          why: The content is highly predictable and follows a standard textbook template with little personal
+              insight.
+          evidence: "A rickshaw puller is a poor man"
+    AI examiner reasoning: The student demonstrates a satisfactory grasp of the topic with clear, simple
+        sentences appropriate for an A1/A2 learner. However, the writing is overly simplistic and lacks the
+        narrative development or cohesive flow required for the higher bands.
+    Strengths: Clear communicative intent / Appropriate vocabulary for the grade level
+    Weaknesses: Repetitive sentence structures (Subject-Verb-Object) / Lack of cohesive devices/connectors
+    Student's answer (the text the AI graded):
+      | Ans to the Q/A-12
+      | 
+      | A Rickshaw puller
+      | 
+      | A rickshaw puller is a poor man, who pulls a rickshaw for his living. He lives in towns and cities. He usually lives in a small hut or on slum.
+      | His life is full of struggle. He works very hard. He pulls rickshaw in roads. He waits for passengers. Sometimes he hires a rickshaw from the owner, then he pays the rent at night. He carries us quickly when we are in hurry. Society should also try to improve his poor condition.
+
+[11] SE_10_Q1_0001  Q10 Story Writing (Story, max 15)
+    AI 11  |  teacher 7.5  |  gap +3.5  |  AI band: Band 2 Good
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.0 / 5
+          why: The student provides a logical sequence of cause and effect (deforestation leading to disaster)
+              and a resolution, though the plot is quite linear.
+          evidence: "Soon the island started facing a lot of natural disasters."
+      - organization_cohesion: 3.0 / 4
+          why: The narrative flows logically from conflict to resolution, though transitions between the
+              disaster and the wise man's arrival are abrupt.
+          evidence: "Seeing the suffuring of all the people a wise man finally approached the king"
+      - language_mechanics: 3.0 / 4
+          why: Generally clear communication, but contains several spelling and grammatical errors (e.g.,
+              'suffuring', 'retured', 'beuty').
+          evidence: "island retured to its green beuty again"
+      - originality_comparisons_paraphrase: 1.0 / 2
+          why: The plot follows a very predictable 'lesson learned' trope with minimal unique characterization
+              or descriptive depth.
+          evidence: "The king understood his mistakes and stopped his men"
+    AI examiner reasoning: The student successfully completed the story with a clear moral and logical
+        progression. However, the narrative lacks descriptive richness and contains frequent mechanical errors
+        that prevent it from reaching the higher bands.
+    Strengths: Clear cause-and-effect relationship between environmental destruction and natural disasters
+    Weaknesses: Basic vocabulary and repetitive sentence structures; several spelling errors
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 10
+      | 
+      | Trees that saved a kingdom.
+      | Once there lived a king in an island. There
+      | were green trees everywhere in the island.
+      | The king decided to build a magnificent
+      | palace in the island. so he ordered his
+      | men to cut down all the trees. some
+      | opposed the King's idea, but he did not
+      | 
+      | pay any attention to them. Soon
+      | the island started facing a lot of
+      | natural disasters. People were
+      | starving as fruit and vegetable
+      | plants were cut down too. All the
+      | animals started to leave as the
+      | heat level increased
+      | along with the lack of water supply
+      | for the lack of rain. Seeing the
+      | suffuring of all the people a wise man
+      | finally approached the king and
+      | explained to him, the loss the
+      | deforestation process was causing
+      | their kingdom. The king understood
+      | his mistakes and stopped his men
+      | 
+      | from cutting down all trees. With
+      | the help of all citizen's he planted
+      | new tree and the
+      | island retured to its green beuty
+      | again. Animals returned, plants grew
+      | and people started smiling .
+      | away. Thus, by stopping deforestation
+      | many lives and a kingdom was saved.
+
+[12] SE_10_Q1_0001  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 11.5  |  teacher 8  |  gap +3.5  |  AI band: Band 2 Good
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.5 / 5
+          why: The dialogue thoroughly covers the benefits of early rising (health, productivity, creativity)
+              and integrates a relevant proverb.
+          evidence: "Early rising will improve both you physical and mental health."
+      - organization_cohesion: 3.5 / 4
+          why: The conversation flows logically from a specific problem (tiredness/late assignment) to a
+              general solution and resolution.
+          evidence: "I heard you wake up at 5am every morning: Does it really help a lot?"
+      - language_mechanics: 2.0 / 4
+          why: Frequent spelling errors and grammatical slips are present, though they do not impede the
+              overall meaning.
+          evidence: "Acctully I stayed up late... cosentraite better on your goals"
+      - originality_comparisons_paraphrase: 1.5 / 2
+          why: The student creates a realistic scenario (rushing to school without breakfast) rather than just
+              listing facts.
+          evidence: "had to rush to school without any breakfast"
+    AI examiner reasoning: The student demonstrates a strong grasp of the topic and creates a cohesive
+        narrative arc with a clear resolution. However, the quality of the writing is hampered by frequent
+        mechanical errors in spelling and grammar.
+    Strengths: Strong contextual development and use of a relevant proverb to support the argument.
+    Weaknesses: Significant issues with spelling and basic grammatical accuracy.
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 11
+      | A dialogue between, me and my friends
+      | about the benefits of early rising is
+      | given bellow:
+      | Sumona: Hi! Afifa. You look tired are
+      | alright?
+      | Afifa : Thanks for asking, Sumona.
+      | Acctully I stayed up late
+      | 
+      | last night trying to finish my
+      | assigment. so, I could'n wake up
+      | on time and had to rush to school
+      | without any breakfast,
+      | Shumona: I am sorry to hear that but
+      | this is exactly why I tell to
+      | develope the habit of early rising.
+      | An early riser can always make
+      | a fresh start of his day:
+      | Afifa : I heard you wake up at
+      | 5am every morning: Does
+      | it really help a lot?
+      | Shumona: Ofcourse it dos! Waking up early
+      | helps me stay active and fresh
+      | the whole day I dont have to
+      | rush to school with out complet
+      | my morning activitre eather.
+      | Do you know it helps you
+      | 
+      | become more creative and increases
+      | your productivity too?
+      | Afifa : Really? I was facing a lot of
+      | problems finishing my
+      | Creative works lately. But I am
+      | conserned about my
+      | health too, shumona?
+      | shumana: Don't worry: Early rising will
+      | improve both you physical and
+      | mental health. Have
+      | you heard about the proverb
+      | saying "Early to bed, early to
+      | rise, makes a man, healthy,
+      | weathy and wise" Waking up
+      | early will help you cosentraite
+      | better on your goals and
+      | altogather can bring you the
+      | 
+      | ultimate success
+      | Afifa : You really opened by eyes
+      | Shumona. I
+      | have been
+      | wasting the most important
+      | hours of my life. I will try to
+      | wake up early from now on.
+      | Thanks a lot my friend.
+      | Shumona: & Glad I could help. Your welcom
+      | Afifa : Alright then, I have to
+      | go now. Bye
+      | Shumona: see you soon. Bye.
+
+[13] SE_10_Q1_0004  Q10 Story Writing (Story, max 15)
+    AI 11.5  |  teacher 8  |  gap +3.5  |  AI band: Band 2 Good
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 4.5 / 5
+          why: The student develops a complete narrative arc with a clear conflict (famine), a climax
+              (protest/meeting), and a resolution.
+          evidence: "The king baught seeds, pure water and food for his people."
+      - organization_cohesion: 3.0 / 4
+          why: The story follows a logical chronological sequence, though transitions between the disaster and
+              the resolution are somewhat abrupt.
+          evidence: "One morning all people of the island, decided to go to the kings palace."
+      - language_mechanics: 2.5 / 4
+          why: There are frequent spelling errors and awkward phrasing, though the meaning remains clear
+              throughout.
+          evidence: "Concequences of Deforestation... resuld... Femine... baught... desition"
+      - originality_comparisons_paraphrase: 1.5 / 2
+          why: The student adds a moral lesson and a specific dialogue-driven conflict rather than a simple
+              linear ending.
+          evidence: "From the story we learned that we should avoid cutting down trees for our enjoyment"
+    AI examiner reasoning: The student demonstrates a strong ability to expand a prompt into a full story with
+        logical cause-and-effect. However, the overall quality is held back by consistent orthographic errors
+        and basic vocabulary.
+    Strengths: Strong narrative development and plot resolution / Effective use of dialogue to move the story
+        forward
+    Weaknesses: Frequent spelling mistakes (e.g., 'Femine', 'resuld', 'baught') / Occasional grammatical
+        awkwardness in sentence structure
+    Student's answer (the text the AI graded):
+      | Ans to the Q:no: 10
+      | Concequences of Deforestation
+      | Once there lived a king in an island.
+      | There were green trees everywhere in
+      | the island. The king decided to build
+      | a magnificent palace in the
+      | island. so he ordered his men to cut
+      | down. all the trees. Some opposed
+      | the king's idea, but he did not pay
+      | heed to their oppositions. So the
+      | people had to obey the order of
+      | the king and cut down all the trees.
+      | As a resuld, the climate of the island
+      | 
+      | started to change.
+      | The whole island changed into a
+      | desert in a few days. So there
+      | was no rain for a long time
+      | in the island. For this, crops
+      | did not grow well. Femine visited
+      | the island. People had to starve
+      | for several days togather. Many
+      | people died in want of food.
+      | One morning all people of
+      | the island, decided to go to the
+      | kings palace. They lay a protest
+      | all around the palace. Some of
+      | 
+      | them went to talk with the king
+      | about their harsh situdtion. The king
+      | told them to wait for three day.
+      | Finding no ther option they agreed.
+      | At that night the king arranged
+      | a meeting with his ministers and
+      | advisers. He asked his men what
+      | can be done to save my people
+      | From this Femine. After a long
+      | discussion they said to the king
+      | that, " Your honour. there is only
+      | one way to save our people !"
+      | 
+      | "What it is?" the king asked.
+      | They said that, "You must stop
+      | making your new palace and use
+      | all the treasures to buy seeds
+      | and collect pure water and food
+      | from the nearest kingdom."
+      | "But I will no longer the king if I
+      | spend all my gold coins.", the king
+      | replied.
+      | "It the only way to save the people
+      | of your kingdom."
+      | After thinking for a long time, the
+      | king agreed.
+      | 
+      | The king baught seeds, pure
+      | water and food for his people. He
+      | ordered to sow the seeds all
+      | across the island and distributed the
+      | food among the people. After few
+      | months the situation became normal.
+      | But many people died and the
+      | king became out of treasure for
+      | his wrong desition to cut all the
+      | trees. From the story we learned
+      | that we should avoid cutting down
+      | trees for our enjoyment and, plant trees
+      | more and more.
+
+[14] SE_10_Q1_0010  Q10 Story Writing (Story, max 15)
+    AI 7.5  |  teacher 4  |  gap +3.5  |  AI band: Band 3 Satisfactory
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 3.0 / 5
+          why: The student completes the story with a logical resolution, though the plot is very simple and
+              lacks narrative depth.
+          evidence: "He decided to never cut down all the trees from island."
+      - organization_cohesion: 2.0 / 4
+          why: The sequence of events is linear, but transitions are repetitive and the title 'Deplantation'
+              is poorly integrated.
+          evidence: "Some people are opposed the king. Some people are knowe the problems"
+      - language_mechanics: 1.5 / 4
+          why: Frequent errors in tense, subject-verb agreement, and word choice significantly hinder the
+              flow.
+          evidence: "they are make a group to step down for the king"
+      - originality_comparisons_paraphrase: 1.0 / 2
+          why: The approach is a standard moralistic resolution with minimal creative elaboration.
+          evidence: "And they make him to understand to problems of cutting trees"
+    AI examiner reasoning: The student demonstrates a basic ability to resolve a plot, but the writing is
+        characterized by significant linguistic interference and repetitive phrasing. The narrative lacks the
+        descriptive richness and grammatical accuracy expected at the SSC level.
+    Strengths: Clear narrative arc from conflict to resolution
+    Weaknesses: Severe grammatical instability and lack of vocabulary variety
+    Student's answer (the text the AI graded):
+      | Ans; to the Que; No.10
+      | Deplantation
+      | Once there lived a king in an island. There were
+      | green trees everywhere in the island, The king
+      | decided to build a magnificent palace in the
+      | island. So he ordered his men to cut down
+      | all the trees. Some opposed the king's idea,
+      | but he did not bes stoped. Trees are mother
+      | of every island. Cutting trees from island to
+      | 
+      | effects animals. It also affected to weather.
+      | Cutting trees from island, it can makes more
+      | problems.
+      | The king of island, he does not knowe the
+      | cutting trees make more problem. Some
+      | people are opposed the king. Some people
+      | are knowe the problems of cutting trees.
+      | 
+      | Some people are try to stop to
+      | cut trees. They are make a group to step
+      | down for the king. They are stand up
+      | in front of the king. And they make
+      | him to understand to problems of cutting
+      | trees from island. At the time the king
+      | are understand there words. He decided
+      | to never cut down all the trees from
+      | island. Everyone was very happy.
+
+[15] SE_10_Q1_0010  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 7.5  |  teacher 4  |  gap +3.5  |  AI band: Band 3 Satisfactory
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 3.0 / 5
+          why: The student addresses the topic but provides very superficial benefits without depth or
+              elaboration.
+          evidence: "Early rising is good for our helth. It can makes our brain shrap ."
+      - organization_cohesion: 2.0 / 4
+          why: The dialogue follows a basic linear sequence but feels disjointed and repetitive in its flow.
+          evidence: "Afifa : How ? Myself : Early rising is good for our helth."
+      - language_mechanics: 1.5 / 4
+          why: Frequent errors in tense, spelling, and syntax significantly hinder the professional quality
+              expected at SSC level.
+          evidence: "How was yous day? ... It can improbing our body fitness."
+      - originality_comparisons_paraphrase: 1.0 / 2
+          why: The approach is highly predictable and uses basic, repetitive phrasing.
+          evidence: "Now I started to early sleep and early rising."
+    AI examiner reasoning: The student demonstrates a basic ability to communicate the required topic but
+        lacks the linguistic competence expected for Class 10. The content is repetitive and the mechanical
+        errors are pervasive, though the overall meaning remains intelligible.
+    Strengths: Successful completion of the dialogue format with a clear beginning and end.
+    Weaknesses: Severe lack of grammatical accuracy and very limited vocabulary.
+    Student's answer (the text the AI graded):
+      | Ans to the Q: No 11
+      | Myself: Hello... Afifa!
+      | Afifa: Hi. How was yous day?
+      | Myself: Well! What about yours?
+      | Afifa: Not well!
+      | Myself: ? What Heppend?
+      | Afifa: I feel bad!
+      | Myself: Why?
+      | Afifa: Last two night, i can't sleep well
+      | Myself: Oh! That the problem.
+      | Afifa: Yes!
+      | Myself: You should be sleep early and early
+      | rising.
+      | 
+      | Afifa : Yes! it can help me ?
+      | Myself : Obeusly ! It can feel you
+      | better
+      | Afifa : How ?
+      | Myself : Early rising is good for our
+      | helth. It can makes our brain shrap .
+      | Afifa : Oh really !
+      | Myself : Yes my dear !
+      | Afifa : can you tell me the benefits of early
+      | rising .
+      | Myself : Yes! Early rising is good for our
+      | helth. It can improbing our body fitness.
+      | Early rising to do work perfectly .
+      | Afifa : Wow! Thank you for giving me the
+      | knowledge of benefits of early
+      | rising .
+      | 
+      | Myself : You're most welcome.
+      | Afifa : Now I started to early sleep and
+      | early rising.
+      | Myself : Best of luck!
+      | Afifa : Thanks !
+
+3. AI LOWER THAN THE TEACHER: the 10 biggest gaps (dev)
+==============================================================================================================
+[1] SE_10_Q1_0020  Q11 Dialogue Writing (Dialogue, max 15)
+    AI 2  |  teacher 7  |  gap -5  |  AI band: Band 5 Poor
+    hard cap applied: off_topic (6.0 -> 2)
+    Question: 11. Suppose, you are Sumon / Sumona. You have got a friend named Afif/Afifa.. Now write a
+        dialogue between you and your friend on the benefits of early rising. 15
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.0 / 5
+          why: The dialogue is extremely brief and lacks depth regarding the actual benefits of early rising,
+              and the majority of the response is an unrelated story about trees.
+          evidence: "Myself : You should rise early. By rising early you should be more active and
+              productive."
+      - organization_cohesion: 1.5 / 4
+          why: The dialogue is disjointed and the response is structurally confused, appending a full
+              narrative story to a dialogue task.
+          evidence: "Ans to the Q No. 11 Ans The Island and The Prince"
+      - language_mechanics: 1.5 / 4
+          why: Frequent errors in tense, subject-verb agreement, and word choice throughout both the dialogue
+              and the story.
+          evidence: "Can it helps my fitness... a incident was happend"
+      - originality_comparisons_paraphrase: 1.0 / 2
+          why: The dialogue is generic and lacks original thought; the appended story is a basic narrative
+              with little complexity.
+          evidence: "Oh! thats great. I'll try to rise early everyday."
+    AI examiner reasoning: The student provided a very minimal dialogue that barely touches upon the benefits
+        of early rising before switching to an entirely unrelated story about deforestation. Linguistic errors
+        are pervasive across both sections, and the structural organization is non-existent as the response
+        conflates two different genres of writing.
+    Strengths: Attempted to address the prompt in the first few lines.
+    Weaknesses: Severe lack of focus; the student wrote a long story about trees instead of expanding the
+        required dialogue. / Poor grammatical control and incorrect use of dialogue tags (using 'Myself' as a
+        speaker name).
+    Student's answer (the text the AI graded):
+      | Myself : You should rise early. By
+      | rising early you should be
+      | more active and productive.
+      | Samon : Can it helps my fitness.
+      | Myself : Yes you can keep perfection
+      | to your fitness and
+      | can do more works in
+      | a day.
+      | Samon : Oh! thats great. I'll try
+      | to rise early everyday.
+      | Myself : That's very great!
+      | Sumon : Thank's to you.
+      | Myself : It's my pleasure, dear.
+      | 
+      | Ans to the Q No. 11
+      |  Ans
+      | 
+      | The Island and The Prince
+      | Once there lived a king in an island.
+      | There were green trees everywhere
+      | in the island. The king decided to
+      | build a magnificent palace in the island.
+      | So, he ordered his men to cut down
+      | all the trees. Some opposed the kin's
+      | idea, but he did not pay attention
+      | to them. But suddenly a incident
+      | was happend an the king planted
+      | more tress in the island over
+      | cutting them.
+      | When the king ordered his men to
+      | cut down all the tress, suddenly
+      | the king heared a voice of a
+      | 
+      | little boy around eleven or ten years.
+      | The boy came ahead and said.
+      | "Hey king, please do not cut the tress?"
+      | "It gives us oxygen and provide us
+      | a lot of facilities which help us a lot"
+      | "Hey king, please be merciful to us."
+      | The king refuse the boy's proposal but
+      | also feels pity for the little boy as
+      | the King was very kind hearted to
+      | children.
+      | Few day's later, little price of this island
+      | who's name was Antimio roaming
+      | around his palace and plays with
+      | a kite. Suddenly the wind became
+      | powerful and his kite started flying
+      | and goes far from Antinio. Antinio
+      | were ran with the kite and suddenly
+      | 
+      | he realized he came very far
+      | from his palace. He came to a
+      | island where was there.
+      | There were no trees around.
+      | Few times later, the prince felt
+      | suffocated and almost fainted. That
+      | time he saw her father came with
+      | many people who were look for
+      | him.
+      | After returning the palace, the prince
+      | was felt good and time
+      | the king understand the importance
+      | of trees. He ordered her man
+      | to plant more trees in the
+      | island and also another islands.
+      | Moral: Plant tree's, saves life.
+
+[2] SE_07_Q1_0026  Q12 Paragraph Writing ('Annual Prize-Giving Day of My School') (Paragraph, max 10)
+    AI 3  |  teacher 7  |  gap -4  |  AI band: Band 4 Limited
+    Question: 12. Write a paragraph on "Annual Prize-Giving Day of My School". 10
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 1.5 / 3.5
+          why: The student mentions the date, a chief guest, and receiving a prize, but the content is
+              fragmented and lacks descriptive detail.
+          evidence: "Ist, I am haning 1st Phrize"
+      - organization_cohesion: 0.5 / 2.5
+          why: The text lacks logical flow and sequence connectives, appearing as a series of disjointed
+              thoughts.
+          evidence: "The chip is comeing soon. He seopen to the Spench."
+      - language_mechanics: 0.5 / 2.5
+          why: Pervasive errors in spelling, grammar, and word choice severely obscure the meaning throughout
+              the text.
+          evidence: "Ouh school Prize Giving Chivehing is Stand ane 9:00 Pm."
+      - originality_comparisons_paraphrase: 0.5 / 1.5
+          why: The student attempts to describe a personal experience but lacks the vocabulary to develop
+              original descriptions.
+          evidence: "We are very happy wached song, danges."
+    AI examiner reasoning: The response shows a basic attempt to address the prompt but is hindered by
+        significant language barriers that make comprehension difficult. There is very little narrative
+        development or structural organization.
+    Strengths: Attempted to include key components of the event (date, guest, prizes).
+    Weaknesses: Severe linguistic interference and lack of sentence structure. / Poor cohesion and logical
+        progression.
+    Student's answer (the text the AI graded):
+      | Ans to the Q No.  12
+      | Annual Prize - Giving Day of our School
+      | Ouh school Prize Giving Chivehing is 15 Ja
+      | 15 January. It is ouh school
+      | is and clothed and Pant. Ouh school
+      | Prize Giving Chivehing is Stand ane 9:00 Pm.
+      | The chip is comeing soon. He seopen
+      | to the Spench. He come spehch on and tecah
+      | English. The Secoine and math competon.
+      | The Chip gust vc of BUET chit dion the Chih.
+      | He washed the Secoine poject and Shon song,
+      | dancingia. Ouh sholl School teacher ehiane in the
+      | mohing Pany in field. and eat some tean:
+      | lechan. We are very happy wached song,
+      | 
+      | danges. We are going the field and teacher
+      | Poly to loom ran. We are Paly raning,
+      | mahake, lo haiy, Footde Foor datl Food ball,
+      | Ist, I am haning 1st Phrize, and footban
+      | 2nd Phrize give. & The Phrize giving chiving
+      | stant. I am 2nd Prize. and we are very
+      | enojo enjoy evehone.
+
+[3] SE_07_Q1_0026  Q13 Dialogue Writing (Annual Examination Results) (Dialogue, max 10)
+    AI 4  |  teacher 8  |  gap -4  |  AI band: Band 3 Satisfactory
+    Question: 13. Write a dialogue between you and your friend about your annual examination result. 10
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.0 / 3.5
+          why: The student addresses the topic of results and percentages, but the conversation becomes vague
+              and repetitive toward the end.
+          evidence: "Iam all subject aranud 87%"
+      - organization_cohesion: 1.0 / 2.5
+          why: The dialogue follows a basic turn-taking structure, but the logical flow breaks down
+              significantly in the second half.
+          evidence: "I am in you? / After all exam in regular nevering"
+      - language_mechanics: 0.5 / 2.5
+          why: Pervasive errors in spelling, grammar, and word choice severely obscure the meaning of several
+              exchanges.
+          evidence: "Iam find thank you. what the last annual examination result?"
+      - originality_comparisons_paraphrase: 0.5 / 1.5
+          why: The content is very basic and repetitive, lacking any nuanced expression or varied vocabulary.
+          evidence: "It is not bad realy. It is good realy."
+    AI examiner reasoning: The student demonstrates a basic understanding of the task but struggles
+        significantly with English syntax and vocabulary. While the initial exchange about marks is clear, the
+        latter half of the dialogue is largely incoherent.
+    Strengths: Attempted the required format of a dialogue between two characters.
+    Weaknesses: Severe linguistic interference making several sentences incomprehensible. / Lack of logical
+        progression in the conversation.
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 13
+      | 
+      | Here's a dialogue between my slef and my friend
+      | about our results.
+      | 
+      | Ahanaf: Hi! She Sheila . wt How are you?
+      | Sheila: Iam find thank you. what the last
+      | annual examination result?
+      | Ahanaf: Iam all subject aranud 87%: But my
+      | my English exam is very Bad. because
+      | Iam very ill.
+      | Sheila: Iam all subject aranud 82% . It is
+      | very bad - because fa My father wish
+      | my my an subject aranud got:
+      | Ahanar: It is not bad realy. It is good
+      | realy. but Your are improve
+      | 
+      | Sheila: Your rea hesults is very good. Thanks.
+      | I am in you?
+      | 
+      | Ahanaf: After all exam in regular nevering
+      | in the all st subject.
+      | 
+      | Sheila: Revising is the very importing in all
+      | exam.
+      | 
+      | Ahanaf: The was very helpful in our exam.
+      | 
+      | Sheila: Yes of couse. I am regular nevering
+      | in the all subject.
+      | 
+      | Ahanaf: sheineint you idea
+      | It was realy very helpful.
+      | 
+      | Sheila: Thank you it was shehing you idea
+      | 
+      | Ahanaf: ok By Buy Bye know:
+      | Sheila: Bye.
+
+[4] SE_08_Q1_0013  Q7 Q7: Summary Writing (Lord Byron) (Summary, max 10)
+    AI 4  |  teacher 8  |  gap -4  |  AI band: Band 3 Satisfactory
+    Question: 7. Write a summary of the passage in your own words. $10$
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.5 / 4
+          why: The student captures basic biographical facts but misses the House of Lords and the Greek
+              insurgency entirely.
+          evidence: "Lord Byron was bonn in 1788... Byron got his M. A. Degree from Cambridge in 1808."
+      - organization_cohesion: 1.0 / 3
+          why: The response is a disjointed list of facts with repetitive sentence structures and a confusing
+              break in the middle.
+          evidence: "Ans to the Q No. 7... Ans to the Q No. ?"
+      - language_mechanics: 0.5 / 2
+          why: High density of errors in spelling, grammar, and syntax that impede flow.
+          evidence: "bonn in 1788... His's father died when Byron three... He got famou"
+      - originality_comparisons_paraphrase: 0.0 / 1
+          why: The student relies heavily on lifting phrases directly from the text with minimal modification.
+          evidence: "'Honours of Idleness' in March, in 1807"
+    AI examiner reasoning: The student demonstrates basic comprehension but fails to summarize, instead
+        providing a fragmented list of lifted facts. Significant linguistic errors and a lack of original
+        phrasing result in low scores for mechanics and originality.
+    Strengths: Basic chronological coverage of the subject's early life and education.
+    Weaknesses: Severe grammatical inaccuracies and lack of synthesis/paraphrasing.
+    Student's answer (the text the AI graded):
+      | Ans to the Q No.  7
+      | Lord Byron was bonn in 1788. His & Captain John Byron. His's father died when Byron three. At the age of 10 his grend uncle died.
+      | Byron got his M. A. Degree from Cambridge in 1808. Byron left England and never come again. His first collection of poems "Honours of Idleness" in March, in 1807. In 1812 Byron published 2 part of 'Child Harold'. He got famou after publishing 'Child Harold' 2 parts. Then he made part 3 and 4.
+      | Lord Byron compile a and published an American Dictionary.
+      | 
+      | Ans to the Q No. ?
+      | The first 2 parts of 'Don Juan'
+      | were published in 1819 and by 1823
+      | the poem sin separate
+      | volumes.
+      | Lord Byron died in 1824.
+
+[5] SE_10_Q1_0020  Q10 Story Writing (Story, max 15)
+    AI 1  |  teacher 5  |  gap -4  |  AI band: Band 5 Poor
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 0.0 / 5
+          why: The student completely ignored the provided story prompt about a king and an island, writing a
+              dialogue about early rising instead.
+          evidence: "Here are a dialogue between me and my fried on the benifits of early rising."
+      - organization_cohesion: 0.0 / 4
+          why: There is no narrative organization or cohesion relative to the required story task.
+          evidence: "N/A"
+      - language_mechanics: 1.0 / 4
+          why: While off-topic, the student demonstrates basic ability to form simple interrogative and
+              declarative sentences, though errors are present.
+          evidence: "I am also good but why are you look like sleepy?"
+      - originality_comparisons_paraphrase: 0.0 / 2
+          why: No attempt was made to develop the plot or paraphrase the prompt.
+          evidence: "N/A"
+    AI examiner reasoning: The student provided a dialogue on a completely different topic rather than
+        completing the story about the king. Consequently, all marks related to content, organization, and
+        originality are zero, with a nominal mark for basic linguistic attempt.
+    Strengths: Basic ability to structure a simple dialogue
+    Weaknesses: Complete failure to address the prompt (off-topic) / Lack of a title / Failure to write a
+        story
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 10
+      |  Ans
+      | Here are a dialogue between me
+      | and my fried on the benifits of
+      | early rising.
+      | Myself : Hey, Sumon! What's up?
+      | Sumon : I'm pretty good. What about
+      | you.
+      | Myself : I am also good but why
+      | are you look like sleepy?
+      | Sumon : Oh! I just woke up
+      | few minicutes later.
+      | Myself : But it almost evening.
+      | Sumon : Yes, regularly I wake up
+      | that time.
+      | Myself : That's very bad for
+      | your health.
+      | Sumon : How?
+
+[6] SE_08_Q1_0025  Q13 Q13: Dialogue Writing ('Importance of Reading Newspaper') (Dialogue, max 6)
+    AI 2.5  |  teacher 6  |  gap -3.5  |  AI band: Band 3 Satisfactory
+    Question: 13. Write a dialogue between you and your friend about the 'Importance of reading newspaper'. 6
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 1.0 / 2
+          why: The student addresses the topic but the content is superficial and becomes incoherent when
+              attempting to explain specific benefits.
+          evidence: "Reading it will you spoken. That's why English like The New York."
+      - organization_cohesion: 1.0 / 2
+          why: The dialogue follows a basic turn-taking structure with a greeting and closing, but the logical
+              flow of the argument is disjointed.
+          evidence: "Myself : Can you tell me more? Tomal : I wish i could but there are out of my mind now."
+      - language_mechanics: 0.5 / 1.5
+          why: High density of grammatical errors, missing words, and spelling mistakes that significantly
+              impair clarity.
+          evidence: "hurrey, newspaperes, therce are even greater amount of merits"
+      - originality_comparisons_paraphrase: 0.0 / 0.5
+          why: The response relies on basic, repetitive phrases and lacks any original insight or
+              sophisticated paraphrasing.
+          evidence: "Reading newspaperes is really a good act."
+    AI examiner reasoning: The student successfully establishes a dialogue format, but the actual content
+        regarding the importance of newspapers is fragmented and often nonsensical. Language errors are
+        frequent and disrupt the reader's understanding of the intended meaning.
+    Strengths: Correct conversational structure with clear turn-taking
+    Weaknesses: Severe grammatical instability and lack of coherent argumentation regarding the importance of
+        newspapers
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 13
+      | 
+      | Importance of reading a news paper.
+      | 
+      | Myself: Good afternoon, Tomal! Where are you headed to!
+      | 
+      | Tomal : Good afternoo. I am going to the play ground to play football.
+      | 
+      | Myself : Well, can we talk for a few minutes ?
+      | 
+      | Tomal : Sure! I am not in a hurrey. Take your time.
+      | 
+      | Myself : Alright. can you tell me the importance of reading a news paper?
+      | 
+      | Tomal : Why not! Reading newspaperes is really a good act. You can learn so much from it.
+      | 
+      | Myself : like reading them much.
+      | Tomal : You should read them. I do read daily.
+      | Myself : Good to hear! What from it?
+      | Tomal : Newspapers has many benefits. Reading it will you spoken. That's why English like The New York.
+      | Myself : I heard that English can somebody's vocabulary. Their readers can then talk freely in English.
+      | Tomal : Yes! You right. Also you can acknowledge the day's news.
+      | 
+      | Myself : Woah! That's is so many merits of reading a newspaper.
+      | Tomal : Yes. But therce are even greater amount of merits of reading newspaper than this.
+      | Myself : Can you tell me more?
+      | Tomal : I wish i could but there are out of my mind now. I will about it today.
+      | Myself : Okay! I will come again tomorrow. See you till then.
+      | Tomal : You too!
+
+[7] SE_07_Q1_0025  Q13 Dialogue Writing (Annual Examination Results) (Dialogue, max 10)
+    AI 4  |  teacher 7  |  gap -3  |  AI band: Band 3 Satisfactory
+    Question: 13. Write a dialogue between you and your friend about your annual examination result. 10
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.0 / 3.5
+          why: The student addresses the topic of examination results, but the content is repetitive and lacks
+              depth in the actual discussion of marks.
+          evidence: "I have done very well in the last annual examination result."
+      - organization_cohesion: 1.0 / 2.5
+          why: The dialogue follows a basic greeting-body-closing structure, but the logical flow of the
+              conversation is disjointed and confusing.
+          evidence: "But that's fine. But my annual examination very well."
+      - language_mechanics: 0.5 / 2.5
+          why: Pervasive errors in syntax, word choice, and grammar significantly obscure the meaning of
+              several sentences.
+          evidence: "whose are yours examination result? / please suggesition to me."
+      - originality_comparisons_paraphrase: 0.5 / 1.5
+          why: The dialogue relies on very basic, repetitive phrases with little attempt at varied expression.
+          evidence: "Yours resull is very good. And top numbers of yours result."
+    AI examiner reasoning: The student demonstrates a basic understanding of the task and the dialogue format.
+        However, the linguistic quality is very low, with frequent errors that make the exchange difficult to
+        follow logically.
+    Strengths: Correct adherence to the dialogue format with greetings and farewells.
+    Weaknesses: Severe grammatical instability and lack of logical progression in the conversation.
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 813
+      | Tamanna: Hello Sheila! How are you?
+      | Sheila : Hi! I am fine and you?
+      | Tamanna: I am also fine. Btw Sheila whose
+      | are yours examination result?
+      | Sheila : I have done very well in the last
+      | annual examination result. How
+      | improve my result ? please suggesition
+      | to me.
+      | Tamanna: Please to you read the book
+      | and hand-writing and very
+      | important also that the "writing
+      | patten.
+      | 
+      | Sheila: But that's fine. But my annual
+      | examination very well. but I have
+      | also devollopment.
+      | Tamanna: Yours resull is very good.
+      | And top numbers of yours result.
+      | But my result not good.
+      | Sheila: No! Yours result is good. But
+      | my suggestion please to you
+      | read the book. Because it is
+      | very important the result
+      | mark.
+      | Tamanna: Ok! I will best troy. But
+      | yours test very well and good.
+      | result
+      | Top nump numbers of yours
+      | 
+      | reSult. Good luck.
+      | Sheila: Bat pleace you arse troy. Good
+      | lack you Tamanna.
+      | Tamanna: Ok! thank yok very much. See
+      | you again.good bye.
+      | Sheila: Good bye:
+      | struck[: Answers to the Q No: 5]
+      | struck[: (i) Three America astronauts began their]
+      | struck[: journey to the Moon.]
+      | struck[: (ii) Aldrin landed and Armstrong.]
+      | struck[: (iii) Sour days, on July 20, 1969,]
+      | struck[: their spacecraft reached the Moon.]
+      | 
+      | struck[: (iv) came back safely to Earth.]
+      | struck[: (v) The Apollo 11 mission showed the]
+      | struck[: powers of science, teamwork, and human]
+      | struck[: courage.]
+
+[8] SE_08_Q1_0014  Q7 Q7: Summary Writing (Lord Byron) (Summary, max 10)
+    AI 5  |  teacher 8  |  gap -3  |  AI band: Band 3 Satisfactory
+    Question: 7. Write a summary of the passage in your own words. $10$
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.5 / 4
+          why: The student captures basic biographical data but omits significant achievements like the
+              American Dictionary, Don Juan, and the Byron Brigade.
+          evidence: "Lord Byron was an English poet who lived from 1788 to 18224."
+      - organization_cohesion: 1.5 / 3
+          why: The response follows a chronological sequence but lacks transitional phrases, resulting in a
+              list-like structure.
+          evidence: "His first collection... He published first to two parts..."
+      - language_mechanics: 1.0 / 2
+          why: There are noticeable errors in capitalization and typing/transcription (e.g., 'cambridge',
+              '18224'), though meaning remains clear.
+          evidence: "received his M.A. Degree from cambridge"
+      - originality_comparisons_paraphrase: 0.0 / 1
+          why: The response is almost entirely composed of verbatim lifting from the source text with
+              virtually no paraphrasing.
+          evidence: "died only three years after his birth"
+    AI examiner reasoning: The student demonstrates basic comprehension but fails to synthesize the
+        information, relying on direct lifting. The content is incomplete as it ignores the latter half of the
+        source text's key points.
+    Strengths: Accurate chronological sequencing of early life events
+    Weaknesses: Heavy reliance on verbatim copying / Omission of key literary and political contributions
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 7
+      | Lord Byron was an English poet who lived from 1788 to 18224. His father, Captain John Byron, died only three years after his birth. Byron attended a number of schools education and received his M.A. Degree from cambridge in 1808. His first collection of poems, Honours of Idleness appeared in 1807. He published first to two parts of child Harold in March 1812 which made him famous. The 3rd and part of child Harold was published in
+      | 
+      | 1816 and in 1818 . He died in 1824 .
+
+[9] SE_08_Q1_0022  Q7 Q7: Summary Writing (Lord Byron) (Summary, max 10)
+    AI 3  |  teacher 6  |  gap -3  |  AI band: Band 4 Limited
+    Question: 7. Write a summary of the passage in your own words. $10$
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 2.0 / 4
+          why: The student identifies several key facts (education, titles, works) but misses the overall
+              narrative of Byron's life and his later activities.
+          evidence: ""receive his M.A Degree from cambridge in 1808""
+      - organization_cohesion: 0.5 / 3
+          why: The response is a disjointed list of fragments rather than a cohesive summary paragraph.
+          evidence: ""The English poet Lord Byron. Byron's died""
+      - language_mechanics: 0.5 / 2
+          why: Severe grammatical instability and fragmented sentence structures throughout.
+          evidence: ""when grand uncle doth""
+      - originality_comparisons_paraphrase: 0.0 / 1
+          why: The student relies almost entirely on lifting phrases directly from the source text with
+              minimal alteration.
+          evidence: ""Honours of Idleness""
+    AI examiner reasoning: The student demonstrates basic comprehension by extracting key data points but
+        fails to synthesize them into a summary. The output consists of fragmented notes rather than a
+        cohesive piece of writing, characterized by significant linguistic errors and verbatim lifting.
+    Strengths: Identification of key biographical milestones
+    Weaknesses: Lack of sentence structure / Heavy reliance on verbatim lifting / Poor cohesion
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 7
+      | Que to the Ans
+      | 
+      | Summary :
+      | The English poet Lord Byron.
+      | Byron's died 
+      | Lord Byron inherited the family title
+      | and estate when grand uncle doth .
+      | His Frist poems "Honours of Idleness".
+      | "Child Harold" poems made him famous
+      | in March, 1812. Don 'Don Juan' had six
+      | separat volumes. 
+      | receive his M.A Degree from cambridge
+      | in 1808.
+
+[10] SE_10_Q1_0022  Q10 Story Writing (Story, max 15)
+    AI 3.5  |  teacher 6.5  |  gap -3  |  AI band: Band 4 Limited
+    Question: 10. Read the beginning of the following story. Then write at least ten new sentences to complete
+        the story. Give a suitable title it. 15 Once there lived a king in an island. There were green trees
+        everywhere in the island. The king decided to build a magnificent palace in the island. So he ordered
+        his men to cut down all the trees. Some opposed the king's idea, but he did not pay …………
+    AI marks per criterion (mark / ceiling):
+      - context_content_data: 1.5 / 5
+          why: The student fails to develop a narrative plot, instead pivoting to a disjointed essay on the
+              dangers of deforestation.
+          evidence: "Cuts of tree is very bad of our deforestation in the world."
+      - organization_cohesion: 1.0 / 4
+          why: There is no logical narrative progression or cohesive structure; the text is a series of
+              fragmented thoughts.
+          evidence: "Over the carbon dio oxadige gas in the above of the world."
+      - language_mechanics: 0.5 / 4
+          why: Pervasive errors in syntax, word choice, and grammar render much of the text nearly
+              incomprehensible.
+          evidence: "he is fabied the cutting of land"
+      - originality_comparisons_paraphrase: 0.5 / 2
+          why: The student attempts to introduce a moral lesson about oxygen and carbon dioxide, but lacks the
+              linguistic ability to articulate it.
+          evidence: "Man is some of oxygen then he run in the world."
+    AI examiner reasoning: The student abandoned the story format entirely to write a fragmented piece on
+        deforestation. The language proficiency is significantly below the expected B1 level, with severe
+        breakdowns in coherence and grammar.
+    Strengths: Attempted to provide a title and address the theme of environmental loss.
+    Weaknesses: Complete lack of narrative structure / Severe linguistic interference hindering meaning /
+        Failure to complete the story as requested
+    Student's answer (the text the AI graded):
+      | Ans to the Q No. 10
+      | Disadvantage of Deforestation
+      | Once there lived a king in an
+      | island. There were green tree
+      | even where in the island. The
+      | kind decided to build a
+      | magnificent palace in the
+      | island, so he ordered his
+      | meen to cut down all the
+      | trees. Some opposed the
+      | king's idea, but he did not
+      | pay in the forest. "Cutting
+      | Trees more effect of own
+      | 
+      | to life. Man is some of oxygen
+      | then he run in the world.
+      | Cuts of tree is very bad of
+      | our deforestation in the world.
+      | Over the carbon dio oxadige gas
+      | in the above of the world.
+      | cut the tree of every where
+      | in the inland. inland is no
+      | green, but in there any
+      | life of cut the tree of
+      | remind of his life. Then
+      | no cut the tree of good
+      | wealthen. in our inland
+      | But cut the tree of our
+      | 
+      | island that the bed of wealther
+      | him your island As a result
+      | of no cutting to down the
+      | tree of his own that of
+      | life he is fabied the
+      | cutting of land But he
+      | no cut the tree of the
+      | good of some artificial
+      | flowers in this king island
+

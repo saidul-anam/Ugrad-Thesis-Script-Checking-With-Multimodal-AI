@@ -21,6 +21,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Set
 
@@ -226,16 +227,90 @@ def verbatim_overlap(answer: str, source: str, n: int = 4) -> float:
     return sum(1 for g in grams if g in src) / len(grams)
 
 
+_NUM_WORD_MAP = {
+    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+}
+_TABLE_FILLER_TOKENS = {
+    "and", "or", "in", "of", "the", "a", "an", "to", "on", "at", "out",
+    "from", "by", "for", "with", "only", "marks", "mark", "subject", "subjects",
+    "he", "got", "has", "did", "well", "poorly", "weak", "reads", "those", "all", "each",
+}
+
+
 def _norm(s: Any) -> str:
-    return re.sub(r"[^a-z0-9ঀ-৿ ]", "", str(s or "").lower()).strip()
+    raw = str(s or "")
+    folded = "".join(
+        ch if ("\u0980" <= ch <= "\u09ff" or ch.isascii())
+        else "".join(c for c in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(c))
+        for ch in raw
+    )
+    return re.sub(r"[^a-z0-9ঀ-৿ ]", "", folded.lower()).strip()
 
 
 def _clean_cand_text(cand: str) -> str:
-    """Strip student exam boilerplate like 'Ans:', 'Correct Ans:', question labels '(a)', '(i)'."""
+    """Strip student exam boilerplate like 'Ans:', 'Correct Ans:', question labels '(a)', '(i)', '①'."""
     s = str(cand or "").strip()
     s = re.sub(r"^(?:ans(?:wer)?(?:\s+to(?:\s+the)?(?:\s+q(?:uestion)?(?:\s+no\.?)?)?)?|correct\s+ans(?:wer)?)\s*[:.-]*\s*", "", s, flags=re.IGNORECASE)
-    s = re.sub(r"^\(?[a-j0-9ivx]+\)?[.:\s-]+\s*", "", s, flags=re.IGNORECASE)
+    if re.match(r"^[\u2460-\u2473]+", s):
+        s = re.sub(r"^[\u2460-\u2473]+\s*", "", s)
+    else:
+        s = re.sub(
+            r"^(?:\([a-j0-9ivx]+\)|[a-j0-9ivx]+\)|[a-j0-9ivx]+[.:/]|(?:ii|iii|iv|vi{1,3}|ix)\s+)\s*",
+            "",
+            s,
+            flags=re.IGNORECASE,
+        )
     return s.strip()
+
+
+def _canonical_table_tokens(norm_str: str) -> List[str]:
+    out = []
+    for tok in norm_str.split():
+        t = _NUM_WORD_MAP.get(tok, tok)
+        if t in ("math", "maths"):
+            t = "mathematics"
+        out.append(t)
+    return out
+
+
+def _table_tokens_match(c_norm: str, an_norm: str, lexicon: Set[str]) -> bool:
+    """Order- and conjunction-insensitive multi-token check for Table_Completion cells."""
+    c_toks = _canonical_table_tokens(c_norm)
+    an_toks = _canonical_table_tokens(an_norm)
+    if not c_toks or not an_toks:
+        return False
+
+    c_nums = [t for t in c_toks if t.isdigit()]
+    an_nums = [t for t in an_toks if t.isdigit()]
+    if an_nums:
+        if set(c_nums) != set(an_nums):
+            return False
+    elif len(set(c_nums)) >= 2:
+        # Avoid matching a pure-text cell (e.g. subject list) against a multi-score marks row
+        return False
+
+    an_content = [t for t in an_toks if t not in _TABLE_FILLER_TOKENS and not t.isdigit()]
+    c_content = [t for t in c_toks if t not in _TABLE_FILLER_TOKENS and not t.isdigit()]
+    if not an_content:
+        return bool(an_nums)
+
+    # Require every expected content token to appear in the student's cell (allowing minor non-word OCR slips)
+    for at in an_content:
+        if at in c_content:
+            continue
+        matched = False
+        if len(at) >= 5:
+            for ct in c_content:
+                if ct not in lexicon and difflib.SequenceMatcher(None, ct, at).ratio() >= 0.78:
+                    matched = True
+                    break
+        if not matched:
+            return False
+    # Reject answers packed with unrelated extra content words (e.g. merged row dumps)
+    if len(set(c_content) - set(an_content)) > 3:
+        return False
+    return True
 
 
 # Canonical Roman numeral normalization map supporting up to 20 options
@@ -278,6 +353,7 @@ def _matches_accepted(candidate: str, accepted: List[str], task_type: str = "") 
     is_mcq = tt_upper == "MCQ"
     is_matching = "MATCH" in tt_upper or any("+" in a for a in accepted)
     is_tf = "TRUE" in tt_upper or "FALSE" in tt_upper
+    is_table = "TABLE" in tt_upper
 
     # Sentence Matching / Column matching: candidate may contain formula (e.g. a+iv+ii) and/or combined sentence
     if is_matching:
@@ -353,7 +429,7 @@ def _matches_accepted(candidate: str, accepted: List[str], task_type: str = "") 
         # e.g., "was Published completely in six separate Volumes." vs "published completely in six separate volumes"
         # e.g., "the age of ten, afther his grand uncle's death" vs "at the age of ten"
         an_words = an.split()
-        if len(an_words) >= 2 and len(an) >= 8:
+        if len(an_words) >= 2 and len(an) >= 6:
             if an in c or an in c_clean or c in an or c_clean in an:
                 return True
             an_collapsed = an.replace(" ", "")
@@ -371,6 +447,11 @@ def _matches_accepted(candidate: str, accepted: List[str], task_type: str = "") 
                     return True
                 if an_core_c in c_collapsed or an_core_c in c_core_c or c_core_c in an_core_c:
                     return True
+
+        if is_table:
+            lexicon = get_english_lexicon()
+            if _table_tokens_match(c_clean or c, an, lexicon) or _table_tokens_match(c, an, lexicon):
+                return True
 
         # MCQ only: the student may write the option text (or option letter + text)
         if is_mcq:

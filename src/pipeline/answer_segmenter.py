@@ -129,7 +129,8 @@ VALID_HEADER_INTERMEDIATE_WORDS = {
 _HEADER_CANDIDATE_RE = re.compile(
     r'^\s*(?:\[struck:[^\]]*\]\s*)*[:;\u2022\u00b7]*\s*[_*~]*\s*(?:'
     r'[\(\uff08]?[0-9\u09e6-\u09ef]{1,3}(?![0-9])'
-    r'|(?:ans\w*|am|arn|anis|dans|ass|q\w*|no|num\w*|number|part|p[\s\-]*[ab])\b'
+    r'|[\u2460-\u2473]'
+    r'|(?:ans\w*|am|arn|anis|dans|ass|q\w*|no|num\w*|number|part|p[\s\-]*[ab]|as\s+answers?)\b'
     r'|[\(\uff08][A-Za-z\u0980-\u09FF][\)\uff09]|[\u24b6-\u24e9]|[a-gA-G](?:[\s\)\.]+ans\b|ans\s*:)|[A-Za-z]\s*[\:\.\-]?\s*$'
     r'|\u09aa\u09cd\u09b0\u09b6\u09cd\u09a8|\u0989\u09a4\u09cd\u09a4\u09b0|summary|theme|flow|rearrange|the\s+(?:graph|chart)|once\s+upon'
     r'|\$'
@@ -161,10 +162,37 @@ def is_header_candidate_line(line: str) -> bool:
     return bool(_HEADER_CANDIDATE_RE.match(line) or _INLINE_HEADER_RE.search(line))
 
 
+_CIRCLED_HEADER_RE = re.compile(
+    r'^(\s*(?:\[struck:[^\]]*\]\s*)*)([\u2460-\u2473])\s*'
+    r'(?:'
+    r'[\.\:\-]?\s*$'
+    r'|(?:no|num|q(?:ues|uestion)?)\b'
+    r'|A\.\s*(?=[\(\uff08]?[aA][\)\uff09\.]|ⓐ|@|$)'
+    r'|(?=@\s|[\(\uff08]?ⓐ[\)\uff09]?[\)\s]|[\(\uff08][aA][\)）]\s|[aA][\)\.]\s)'
+    r')(.*)$',
+    re.IGNORECASE
+)
+
+
+def _normalize_circled_question_header(line: str) -> str:
+    """Convert circled question numbers ①..⑳ when standing as a question header (never sub-items)."""
+    m = _CIRCLED_HEADER_RE.match(line)
+    if not m:
+        return line
+    prefix, sym, rest = m.group(1), m.group(2), (m.group(3) or "").strip()
+    q_num = str(ord(sym) - 0x2460 + 1)
+    if rest and re.match(r'^(?:no|num|q(?:ues|uestion)?)\b', line[m.start(2) + 1:].lstrip(), re.IGNORECASE):
+        return f"{prefix}{q_num}{rest}"
+    return f"{prefix}Ans to the Q No. {q_num}\n{rest}".rstrip("\n")
+
+
 def _normalize_header_line(line: str) -> str:
     s = line
     for pat, repl in _HEADER_MARKUP_RULES:
         s = pat.sub(repl, s)
+    s = _normalize_circled_question_header(s)
+    s = re.sub(r'^\s*As\s+(Answers?\s+(?:to|of)\s+(?:the\s+)?(?:Q|Ques|Question)\w*\b)', r'\1', s, flags=re.IGNORECASE)
+    s = re.sub(r'^\s*([1-9])o(?=\s*(?:no|num|q|ques|question)\b)', r'\g<1>0', s, flags=re.IGNORECASE)
     s = _LEADING_NUMBER_BEFORE_HEADER_RE.sub(r'\1', s)
     for pat, repl in HEADER_NORMALIZATION_RULES:
         s = pat.sub(repl, s)
@@ -575,6 +603,12 @@ def detect_structural_fingerprint(
                 q_map["matching"] = sq_no
             elif "table" in combined:
                 q_map["table"] = sq_no
+            elif "true_false" in combined or ("true" in combined and "false" in combined):
+                q_map["true_false"] = sq_no
+            elif "vocabulary" in combined or "synonym" in combined or "antonym" in combined:
+                q_map["vocabulary"] = sq_no
+            elif task_lower == "mcq" or "multiple choice" in combined or "mcq" in combined:
+                q_map["mcq"] = sq_no
 
     def _get_q(task_type: str) -> Optional[str]:
         val = q_map.get(task_type)
@@ -595,7 +629,9 @@ def detect_structural_fingerprint(
             return fp_q
 
     # 1b. Matching / Substitution Table: e.g. (a+v) = ..., (b+iii) = ..., (a+iii), a) (a+iii)
-    has_matching_notation = bool(re.search(r'[\(\[]?\s*[a-eA-E0-9]+\s*\+\s*[ivx0-9a-e]+\s*[\)\]]?', section_text, re.I)) and len(re.findall(r'[\(\[]?\s*[a-eA-E0-9]+\s*\+\s*[ivx0-9a-e]+\s*[\)\]]?', section_text, re.I)) >= 2
+    match_pairs = re.findall(r'[\(\[]?\s*[a-eA-E0-9]+\s*\+\s*[ivx0-9a-e]+\s*[\)\]]?', section_text, re.I)
+    strong_match = re.search(r'[\(\[]?\s*[a-eA-E]\s*\+\s*(?:i{1,3}|iv|v|vi{0,3})\b', section_text, re.I)
+    has_matching_notation = len(match_pairs) >= 2 or (bool(strong_match) and bool(_UNNUMBERED_HEADER_RE.match(first_lines.split("\n")[0])))
     has_matching_kw = bool(re.search(r'\b(?:match(?:ing)?|column\s*[ab])\b', first_lines, re.I))
     if has_matching_notation or has_matching_kw:
         match_q = _get_q("matching") or _get_q("table") or _get_q("rearrange")
@@ -710,6 +746,31 @@ def detect_structural_fingerprint(
                 if len(overlap) >= 3:
                     return theme_q
 
+    # 10. True/False, Vocabulary (Synonyms & Antonyms), and MCQ item patterns
+    if _get_q("true_false"):
+        tf_hits = len(re.findall(
+            r'(?im)^\s*(?:[\(\uff08]?[a-fA-Fⓐ-ⓕ@][\)）\.\s]+|[\u2460-\u2465]\s*)(?:\[struck:[^\]]*\]\s*)*(?:true|false)\b',
+            section_text
+        ))
+        if tf_hits >= 2:
+            return _get_q("true_false")
+
+    if _get_q("vocabulary"):
+        vocab_hits = len(re.findall(r'\(\s*(?:syn(?:onym)?|ant(?:onym)?|sny|anto|an-to)\s*\)', sec_lower))
+        has_vocab_hdr = bool(re.search(r'\b(?:synonym|antonym|sny\s+ant)\b', first_lines))
+        if vocab_hits >= 2 or (has_vocab_hdr and vocab_hits >= 1):
+            return _get_q("vocabulary")
+
+    if _get_q("mcq"):
+        unstruck_sec = _strip_struck(section_text)
+        mcq_hits = len(re.findall(
+            r'(?m)^\s*(?:[\(\uff08][a-gA-G][\)）]|[a-gA-G][\)）\.\|])\s*'
+            r'(?:[\(\uff08](?:[iI]{1,3}|[iI][vV])[\)\uff09]|(?:[iI]{1,3}|[iI][vV])[\)\.]|(?:ii|iii|iv)\b|\u2460|\u2461|\u2462|\u2463)',
+            unstruck_sec
+        ))
+        if mcq_hits >= 2 and not re.search(r'(?im)(?:^|\s)[\(\[]?v[\)\.\]]', unstruck_sec):
+            return _get_q("mcq")
+
     return None
 
 
@@ -796,6 +857,7 @@ def _classify_header_raw(
         )
 
         if is_heading_like:
+            scored_qs: List[Tuple[float, str]] = []
             for sq in question_obj.sub_questions:
                 sq_no = str(sq.get("q_no") or sq.get("part") or sq.get("question_no") or "").strip()
                 sq_name = str(sq.get("name") or sq.get("title") or "").strip()
@@ -827,9 +889,12 @@ def _classify_header_raw(
                             is_strong_match = True
                 if is_strong_match:
                     score = matches / len(set(words))
+                    scored_qs.append((score, sq_no))
                     if score > best_score:
                         best_q, best_score = sq_no, score
-            if best_q:
+            # An exact tie among passage-sharing titles (e.g. Q1 MCQ vs Q2 Short Answer sharing a passage) is
+            # ambiguous: leave it to structural fingerprinting instead of always picking the earlier question.
+            if best_q and sum(1 for s, _ in scored_qs if s == best_score) == 1:
                 return best_q, "keyword"
 
     # 5. Structural & Semantic Content Fingerprinting (Flowchart, Rearrange table, Letter, Graph, Story, Theme)
@@ -1018,7 +1083,8 @@ _PART_DIVIDER_RE = re.compile(r'^\s*(?:Part[\s\-]*[A-Z0-9]\b|P[\s\-]*[A-Z0-9]\s*
 _UNNUMBERED_HEADER_RE = re.compile(
     r'^\s*(?:\[struck:[^\]]*\]\s*)*(?:'
     r'(?:[^\s0-9]{1,8}\s*[:\.\-]?\s*){0,2}Q(?:ues|us|uestion)\w*\s*[:\.\-]?\s*Ans(?:wer)?s?\b[\s:\.\-]*'
-    r'|Ans(?:wer)?s?\s+(?:to|of)\s+(?:the\s+)?Q\w*\b[^0-9\n]*'
+    r'|Ans(?:wer)?s?\s+(?:to|of)\s+(?:the\s+)?(?:Q\w*|ans\w*)\b[^0-9\n]*'
+    r'|Q\s*No\.?\s*[:\.\-]?\s*Q(?:/A|IAI?|/4)\b[\s:\.\-]*'
     r')$',
     re.IGNORECASE
 )
@@ -1451,9 +1517,10 @@ def _assign_sections(page_items: List[Tuple[int, str]], ctx: QuestionContext, lo
                                 "line": sec_clean.split("\n", 1)[0][:80]})
                     print(f"[AnswerSegmenter] Header on page {page_no} names Q{named} but its content fits Q{q}: filed under Q{q}")
             elif q and q != current and source in ("keyword", "structural", "content"):
+                min_w = 4 if (source == "structural" and _UNNUMBERED_HEADER_RE.match(first_line)) else MIN_CONTENT_WORDS
                 if current is None:
                     target, how = q, source
-                elif (q not in completed and len(sec_clean.split()) >= MIN_CONTENT_WORDS
+                elif (q not in completed and len(sec_clean.split()) >= min_w
                       and (s_idx == 0 or _STRUCTURAL_OPENING_RE.match(first_line)
                            or _UNNUMBERED_HEADER_RE.match(first_line))):
                     sc = ctx.scores(sec_clean)
@@ -1548,10 +1615,27 @@ def _recover_inner_headers(parts: List[_Part], ctx: QuestionContext, log: List[D
             lines = part.text.split("\n")
             hit = next((li for li in range(1, len(lines)) if _explicit_header_of_line(lines[li], ctx.order) == mis_q), None)
             if hit is None:
+                # Stage 1/2 VLM sometimes wraps a real header line in [struck: ...] before unstruck answer lines.
+                for li in range(1, len(lines)):
+                    sm = re.match(r'^\s*\[struck:\s*(.*?)\]\s*$', lines[li].strip(), re.IGNORECASE)
+                    if sm and _explicit_header_of_line(sm.group(1), ctx.order) == mis_q:
+                        tail_check = "\n".join(lines[li:]).strip()
+                        if _has_unstruck_answer(tail_check, ctx.order):
+                            hit = li
+                            break
+            if hit is None:
                 continue
             head, tail = "\n".join(lines[:hit]).strip(), "\n".join(lines[hit:]).strip()
             new_parts = ([_Part(head, part.page, part.q, part.source)] if head else []) + [_Part(tail, part.page, mis_q, "inner_header")]
             parts = parts[:i] + new_parts + parts[i + 1:]
+            j = i + len(new_parts)
+            while j < len(parts) and parts[j].q == part.q and parts[j].source == "continuation":
+                sc_j = ctx.scores(parts[j].text)
+                if sc_j.get(mis_q, 0) >= sc_j.get(part.q, 0) and not ctx.content_keeps(parts[j].text, _base_q(part.q)):
+                    parts[j] = _Part(parts[j].text, parts[j].page, mis_q, "inner_header")
+                    j += 1
+                else:
+                    break
             log.append({"event": "inner_header", "page": part.page, "from": part.q, "to": mis_q, "line": lines[hit].strip()[:60]})
             print(f"[AnswerSegmenter] Inner header for Q{mis_q} found inside Q{part.q} (page {part.page}): split out")
             break
@@ -1580,14 +1664,28 @@ def _fill_gaps_by_content(parts: List[_Part], ctx: QuestionContext, log: List[Di
             if part.source in EXPLICIT_SOURCES and explicit_count.get(part.q, 0) < 2:
                 continue
             lines = part.text.split("\n")
-            starts = [0] + [li for li in range(1, len(lines)) if _BOUNDARY_LINE_RE.match(lines[li])]
+            seen_later_item = False
+            starts = [0]
+            for li in range(1, len(lines)):
+                ln = lines[li]
+                is_restart_a = bool(seen_later_item and re.match(
+                    r'^\s*(?:\[struck:[^\]]*\]\s*)*(?:[\(\uff08]?[aA][\)\uff09\.]|ⓐ)\s', ln
+                ))
+                is_unclear_hdr = bool(re.match(r'^\s*\[unclear:[^\]]+\]\s*$', ln) and len(ln.split()) <= 5)
+                if _BOUNDARY_LINE_RE.match(ln) or is_unclear_hdr or is_restart_a:
+                    starts.append(li)
+                if re.match(r'^\s*(?:\[struck:[^\]]*\]\s*)*(?:[\(\uff08]?[b-jB-J][\)\uff09\.]|[ⓑ-ⓙ])(?:\s|$)', ln) or is_unclear_hdr:
+                    seen_later_item = True
             for k, st in enumerate(starts):
                 chunk = "\n".join(lines[st:]).strip()
                 if len(chunk.split()) < 3:
                     continue
                 sc = ctx.scores(chunk)
                 a_m, a_p = sc.get(mis_q, 0), sc.get(part.q, 0)
-                if a_m < MIN_REMAP_EVIDENCE or not _is_unique_best(sc, mis_q):
+                max_sc = max(sc.values()) if sc else 0
+                unique_win = _is_unique_best(sc, mis_q)
+                content_tie_break = (not unique_win and a_m == max_sc and ctx.content is not None and ctx.content_keeps(chunk, _base_q(mis_q)))
+                if a_m < MIN_REMAP_EVIDENCE or (not unique_win and not content_tie_break):
                     continue
                 if ctx.content_keeps(chunk, _base_q(part.q)):
                     continue

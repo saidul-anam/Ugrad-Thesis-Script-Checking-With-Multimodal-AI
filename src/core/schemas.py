@@ -52,6 +52,14 @@ class Stage2PatchItem(BaseModel):
 class Stage2VerificationResult(BaseModel):
     """Output of Stage 2: Reconciled transcript with silent autocorrection audit."""
     verified_transcript: str = Field(..., description="Canonical verified transcript.")
+    stage2_only_transcript: Optional[str] = Field(
+        None,
+        description="Stage 2 transcript before Stage 2b line reconciliation (preserved verbatim when Stage 2b runs).",
+    )
+    stage2b_reconciled_transcript: Optional[str] = Field(
+        None,
+        description="Transcript produced by Stage 2b line reconciliation (when Stage 2b runs).",
+    )
     silent_corrections_fixed: List[AutocorrectionDiffItem] = Field(default_factory=list)
     proposed_patches: List[Stage2PatchItem] = Field(default_factory=list)
     total_corrections_count: int = Field(0, description="Number of silent corrections reverted.")

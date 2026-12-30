@@ -68,3 +68,17 @@ def test_batch_keeps_order_and_counts_every_request(monkeypatch):
     out = eng.generate_multimodal_batch(crops, "Read the line.")
     assert len(out) == 6 and all(o.startswith("echo Read the line.") for o in out)
     assert eng.usage_totals["calls"] - before == 6
+    assert eng.last_usage["prompt_tokens"] == 60
+    assert eng.last_usage["completion_tokens"] == 12
+    assert eng.last_usage["total_tokens"] == 72
+
+
+def test_vllm_respects_thinking_mode_flag(monkeypatch):
+    sent = _fake_server(monkeypatch, "vllm")
+    eng = LocalAPIEngine(api_url="http://x/v1", model_id="google/gemma-4-31b-it")
+    page = Image.new("RGB", (200, 100), "white")
+    eng.generate_multimodal(page, "Grade.", thinking_mode=True)
+    assert sent[-1]["chat_template_kwargs"] == {"enable_thinking": True}
+    eng.generate_multimodal(page, "Grade.", thinking_mode=False)
+    assert sent[-1]["chat_template_kwargs"] == {"enable_thinking": False}
+

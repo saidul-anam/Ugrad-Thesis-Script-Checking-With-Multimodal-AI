@@ -28,6 +28,38 @@ def test_sanitize_latex_json():
     assert "\\\\times" in sanitized
 
 
+def test_extract_json_hardened_cases():
+    from src.pipeline.stage2_verifier import _extract_json_from_text
+
+    # 1. Arbitrary LaTeX / invalid backslash escape (e.g. \phi from SE_07_Q1_0009 Q6)
+    latex_raw = r'{"items": [{"item_label": "c", "candidate_answer": "country $\phi$.walk"}], "notes": "ok"}'
+    parsed_latex = _extract_json_from_text(latex_raw)
+    assert parsed_latex is not None
+    assert parsed_latex["items"][0]["item_label"] == "c"
+    assert "\\phi" in parsed_latex["items"][0]["candidate_answer"]
+
+    # 2. Unescaped inner double quotes (e.g. "Oh, They say" from SE_08_Q1_0016 Q10)
+    quotes_raw = (
+        '{"items": [{"item_label": "a", "candidate_answer": "In the poem "Oh, They say"), people say it.", '
+        '"rationale": "Mentions "Oh, They say" accurately.", "marks_awarded": 2.0}]}'
+    )
+    parsed_quotes = _extract_json_from_text(quotes_raw)
+    assert parsed_quotes is not None
+    assert parsed_quotes["items"][0]["marks_awarded"] == 2.0
+
+    # 3. Nested truncated JSON mid-string inside array of dicts (LIFO closing order }])
+    trunc_raw = '{"items": [{"item_label": "a", "candidate_answer": "False"}, {"item_label": "b", "candidate_answer": "partial text'
+    parsed_trunc = _extract_json_from_text(trunc_raw)
+    assert parsed_trunc is not None
+    assert parsed_trunc["items"][0]["item_label"] == "a"
+
+    # 4. Trailing prose containing braces + trailing comma
+    trailing_raw = '{"items": [{"item_label": "a", "candidate_answer": "x",}], "notes": "done"} Note: {ignore}'
+    parsed_trailing = _extract_json_from_text(trailing_raw)
+    assert parsed_trailing is not None
+    assert parsed_trailing["notes"] == "done"
+
+
 def test_repair_text_arrows():
     # Simulate carriage return / corruption in Stage 2 text
     corrupted = "1. Step $\r\tightarrow$ 2. Step $\right\rarrow$ 3. Step $\rightarrow$"

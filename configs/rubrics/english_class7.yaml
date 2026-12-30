@@ -196,7 +196,7 @@ mode_specifications:
 
   mode_c_band_scored:
     hard_caps:
-      short_length_below_50_words:
+      short_length_below_40_words:
         threshold_words: 40
         max_awarded: 3.0
         applies_to: ["Story", "Paragraph", "Dialogue"]
